@@ -60,7 +60,8 @@ import Testing
     let manager = ConfigurationManager(store: store, vault: .memory())
     for target in [
         "http://api.example.test", "https://user:pass@api.example.test", "https://api.example.test/v1/systemone",
-        "https://127.0.0.1:19823",
+        "https://127.0.0.1:19823", "http://localhost:7024", "http://127.0.0.2:7024", "http://127.1:7024",
+        "http://127.0.0.1", "http://127.0.0.1:0", "http://127.0.0.1:7024/v1/systemone",
     ] {
         await #expect(throws: (any Error).self) {
             try await manager.saveProfile(UpstreamProfile(name: "Bad", baseURL: target), apiKey: "synthetic")
@@ -94,6 +95,32 @@ import Testing
     guard try await store.testMarkerMatches(marker) else {
         throw FalconError("test_marker_mismatch", "Test cleanup refused.")
     }
+    try FileManager.default.removeItem(at: directory)
+}
+
+@Test func configurationAllowsLoopbackButRejectsListenerAsUpstream() async throws {
+    let directory = FileManager.default.temporaryDirectory.appendingPathComponent(
+        "FalconConfigurationTests-\(UUID().uuidString)")
+    let marker = UUID()
+    let store = try DecisionStore(path: directory.appendingPathComponent("store.sqlite").path, testRunID: marker)
+    let manager = ConfigurationManager(store: store, vault: .memory())
+    let profile = try await manager.saveProfile(
+        UpstreamProfile(name: "Local", baseURL: "http://127.0.0.1:7024/"), apiKey: "synthetic-local")
+    #expect(profile.baseURL == "http://127.0.0.1:7024")
+    let issued = try await manager.createSource(name: "Agent", profileID: profile.id)
+    let snapshot = try await manager.acquire(token: issued.token)
+    #expect(snapshot.endpoint.absoluteString == "http://127.0.0.1:7024/v1/systemone")
+    await manager.release(snapshot)
+    await manager.registerListener(port: 7024)
+    await #expect(throws: FalconError.self) { try await manager.acquire(token: issued.token) }
+    await #expect(throws: FalconError.self) { try await manager.saveProfile(profile, apiKey: nil) }
+    await manager.unregisterListener(port: 7024)
+    let restored = try await manager.acquire(token: issued.token)
+    await manager.release(restored)
+    guard try await store.testMarkerMatches(marker) else {
+        throw FalconError("test_marker_mismatch", "Test cleanup refused.")
+    }
+    try await store.close()
     try FileManager.default.removeItem(at: directory)
 }
 

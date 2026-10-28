@@ -58,7 +58,7 @@ HTTP 请求的 `model` 必填；官方 SDK会带默认 model。MCP 可省略 mod
 
 配置采用 API root，例如 `https://api.typesafe.ai` 或网关根 `https://gateway.example/api`；规范化尾随 `/`，追加 `/v1/systemone`，预览最终地址。禁止 userinfo、query、fragment 和直接填入 `/v1/systemone` 的歧义值。
 
-正式 profile 只允许 HTTPS，TLS 按系统信任验证，不提供跳过验证选项；本地测试 fixture 独立注入 HTTP transport，不作为产品设置。禁止目标为 Falcon 自己；上游 URL 不能由每次客户端请求覆写。HTTP 重定向一律不跟随，返回明确错误，防止 key 随 redirect 流出。修改目标需要重新输入该目标的 key，不能把旧目标凭据自动带到新 host。
+正式 profile 允许 HTTPS，以及使用数字地址和显式端口的本机 `http://127.0.0.1:<port>`；不允许 LAN HTTP 或通过域名解析的 HTTP。HTTPS 的 TLS 按系统信任验证，不提供跳过验证选项。本机请求不使用系统代理，并在保存和获取连接快照时拒绝指向 Falcon 的活动监听端口。上游 URL 不能由每次客户端请求覆写。HTTP 重定向一律不跟随，返回明确错误，防止 key 随 redirect 流出。修改目标需要重新输入该目标的 key，不能把旧目标凭据自动带到新 host。允许本机连接不代表已实现其他决策协议：当前决策接口仍使用本文件中的 Jev 契约。
 
 入站 Host 仅接受设置的 `127.0.0.1:port`；客户端有 Origin 时只允许同一显式 origin，其他（含 `null`）返回 403；无 Origin 的 CLI / SDK可用。拒绝 `0.0.0.0` 监听及任何 LAN 地址。客户端请求的本地 HTTP 不携带上游 key。
 

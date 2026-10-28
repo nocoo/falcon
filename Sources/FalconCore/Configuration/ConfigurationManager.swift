@@ -18,6 +18,7 @@ public actor ConfigurationManager {
     private let vault: CredentialVault
     private var activeReferences: [String: Int] = [:]
     private var retiredReferences: Set<String> = []
+    private var listenerPorts: Set<Int> = []
     private var reconciled = false
     private var busy = false
     private var waiters: [CheckedContinuation<Void, Never>] = []
@@ -42,6 +43,7 @@ public actor ConfigurationManager {
         guard profile.enabled else {
             throw FalconError("profile_disabled", "Upstream profile is disabled.", status: 503)
         }
+        try validateNotListener(profile.baseURL)
         guard let secret = try vault.read(id: profile.credentialID) else {
             throw FalconError("credential_unavailable", "Falcon credential is unavailable.", status: 503)
         }
@@ -67,6 +69,7 @@ public actor ConfigurationManager {
         defer { leave() }
         try? await reconcileCredentialsLocked()
         let baseURL = try Self.normalizedURL(profile.baseURL)
+        try validateNotListener(baseURL)
         guard !profile.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, profile.name.count <= 120,
             !profile.defaultModel.isEmpty, profile.defaultModel.utf8.count <= 200
         else { throw FalconError("invalid_profile", "Profile name or model is invalid.") }
@@ -189,11 +192,30 @@ public actor ConfigurationManager {
         reconciled = true
     }
 
+    func registerListener(port: Int) { listenerPorts.insert(port) }
+
+    func unregisterListener(port: Int) { listenerPorts.remove(port) }
+
+    private func validateNotListener(_ baseURL: String) throws {
+        guard let parts = URLComponents(string: baseURL) else { return }
+        if parts.scheme?.lowercased() == "http", parts.host == "127.0.0.1", let port = parts.port,
+            listenerPorts.contains(port)
+        {
+            throw FalconError("invalid_upstream_url", "An upstream cannot point to Falcon's listener.")
+        }
+    }
+
     private static func normalizedURL(_ raw: String) throws -> String {
-        guard var parts = URLComponents(string: raw), parts.scheme?.lowercased() == "https", let host = parts.host,
-            !host.isEmpty, parts.user == nil, parts.password == nil, parts.query == nil, parts.fragment == nil,
-            !["localhost", "127.0.0.1", "0.0.0.0"].contains(host.lowercased())
-        else { throw FalconError("invalid_upstream_url", "A valid HTTPS upstream root is required.") }
+        guard var parts = URLComponents(string: raw), let scheme = parts.scheme?.lowercased(), let host = parts.host,
+            !host.isEmpty, parts.user == nil, parts.password == nil, parts.query == nil, parts.fragment == nil
+        else { throw FalconError("invalid_upstream_url", "A valid HTTPS or loopback HTTP upstream root is required.") }
+        let local =
+            scheme == "http" && host == "127.0.0.1" && parts.percentEncodedHost == "127.0.0.1"
+            && parts.port.map { (1...65535).contains($0) } == true
+        let remote = scheme == "https" && !["localhost", "127.0.0.1", "0.0.0.0"].contains(host.lowercased())
+        guard local || remote else {
+            throw FalconError("invalid_upstream_url", "A valid HTTPS or loopback HTTP upstream root is required.")
+        }
         var path = parts.percentEncodedPath
         while path.hasSuffix("/") { path.removeLast() }
         guard !path.lowercased().hasSuffix("/v1/systemone") else {

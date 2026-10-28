@@ -33,3 +33,27 @@ import Testing
         #expect(reply.status == 200)
     }
 }
+
+@Test func proxyRejectsItsBoundPortAsUpstream() async throws {
+    try await withFixture { fixture in
+        let target = "http://127.0.0.1:\(fixture.port)"
+        await #expect(throws: FalconError.self) {
+            try await fixture.configuration.saveProfile(
+                UpstreamProfile(name: "Loop", baseURL: target), apiKey: "synthetic-loop")
+        }
+        await fixture.server.shutdown()
+        let profile = try await fixture.configuration.saveProfile(
+            UpstreamProfile(name: "Stopped", baseURL: target), apiKey: "synthetic-loop")
+        let issued = try await fixture.configuration.createSource(name: "Loop", profileID: profile.id)
+        let replacement = ProxyServer(
+            service: fixture.service, configuration: fixture.configuration, version: "9.8.7", port: fixture.port)
+        do {
+            _ = try await replacement.start()
+            await #expect(throws: FalconError.self) { try await fixture.configuration.acquire(token: issued.token) }
+        } catch {
+            await replacement.shutdown()
+            throw error
+        }
+        await replacement.shutdown()
+    }
+}

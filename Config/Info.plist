@@ -4,5 +4,10 @@
 <dict>
     <key>CFBundleIconFile</key>
     <string>Falcon</string>
+    <key>NSAppTransportSecurity</key>
+    <dict>
+        <key>NSAllowsLocalNetworking</key>
+        <true/>
+    </dict>
 </dict>
 </plist>

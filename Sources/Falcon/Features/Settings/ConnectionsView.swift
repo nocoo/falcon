@@ -127,7 +127,7 @@ private struct ConnectionEditor: View {
                 Text("Name").font(FalconTheme.label)
                 TextField("Name", text: $name)
                 HStack {
-                    Text("HTTPS API root").font(FalconTheme.label)
+                    Text("API root · HTTPS or 127.0.0.1 HTTP").font(FalconTheme.label)
                     Spacer()
                     Button("Direct") { selectEndpoint("https://api.typesafe.ai", name: "TypeSafe") }.buttonStyle(
                         FalconButtonStyle())
@@ -138,7 +138,7 @@ private struct ConnectionEditor: View {
                 Text("Default model · MCP only").font(FalconTheme.label)
                 TextField("Default model", text: $defaultModel)
                 Text(profile == nil ? "Bearer credential" : "Replace Bearer credential").font(FalconTheme.label)
-                SecureField("Official API key or relay token", text: $key)
+                SecureField("Upstream Bearer credential", text: $key)
                 Toggle("Enabled", isOn: $enabled)
             }.textFieldStyle(.roundedBorder)
             VStack(alignment: .leading, spacing: FalconTheme.Space.compact) {

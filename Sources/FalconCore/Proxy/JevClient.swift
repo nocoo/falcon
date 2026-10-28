@@ -106,7 +106,11 @@ private final class BoundedSessionDelegate: NSObject, URLSessionDataDelegate, @u
 
     static func execute(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
         let delegate = BoundedSessionDelegate()
-        let session = URLSession(configuration: .falconEphemeral, delegate: delegate, delegateQueue: nil)
+        let configuration = URLSessionConfiguration.falconEphemeral
+        if request.url?.scheme?.lowercased() == "http", request.url?.host == "127.0.0.1" {
+            configuration.connectionProxyDictionary = [:]
+        }
+        let session = URLSession(configuration: configuration, delegate: delegate, delegateQueue: nil)
         defer { session.invalidateAndCancel() }
         return try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation { continuation in

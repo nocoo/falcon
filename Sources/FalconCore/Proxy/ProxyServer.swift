@@ -37,9 +37,9 @@ public actor ProxyServer {
             task = Task {
                 do {
                     try await app.run()
-                    self.didStop(nil)
+                    await self.didStop(nil)
                 } catch {
-                    self.didStop(error)
+                    await self.didStop(error)
                     throw error
                 }
             }
@@ -56,21 +56,6 @@ public actor ProxyServer {
     public func shutdown() async {
         task?.cancel()
         _ = await task?.result
-        task = nil
-    }
-
-    private func didBind(_ actualPort: Int?) {
-        guard let actualPort else { return }
-        boundPort = actualPort
-        for waiter in bindWaiters { waiter.resume(returning: actualPort) }
-        bindWaiters.removeAll()
-    }
-
-    private func didStop(_ error: Error?) {
-        boundPort = nil
-        let failure = error ?? FalconError("proxy_stopped", "Proxy stopped", status: 503)
-        for waiter in bindWaiters { waiter.resume(throwing: failure) }
-        bindWaiters.removeAll()
         task = nil
     }
 
@@ -279,6 +264,23 @@ public actor ProxyServer {
 }
 
 extension ProxyServer {
+    private func didBind(_ actualPort: Int?) async {
+        guard let actualPort else { return }
+        await configuration.registerListener(port: actualPort)
+        boundPort = actualPort
+        for waiter in bindWaiters { waiter.resume(returning: actualPort) }
+        bindWaiters.removeAll()
+    }
+
+    private func didStop(_ error: Error?) async {
+        if let boundPort { await configuration.unregisterListener(port: boundPort) }
+        boundPort = nil
+        let failure = error ?? FalconError("proxy_stopped", "Proxy stopped", status: 503)
+        for waiter in bindWaiters { waiter.resume(throwing: failure) }
+        bindWaiters.removeAll()
+        task = nil
+    }
+
     static func readBody(_ stream: RequestBody, until deadline: ContinuousClock.Instant) async throws -> Data {
         try await withThrowingTaskGroup(of: Data.self) { group in
             group.addTask {
