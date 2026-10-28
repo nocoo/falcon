@@ -19,17 +19,18 @@ extension DecisionService {
     }
 
     func sendUpstream(_ body: Data?, snapshot: ExecutionSnapshot, id: UUID, since instant: ContinuousClock.Instant)
-        async throws -> JevHTTPResult
+        async throws -> UpstreamHTTPResult
     {
         let remaining = deadline - instant.duration(to: ContinuousClock().now)
         guard remaining > .zero else {
             throw FalconError("upstream_timeout", "Request deadline exceeded before upstream send", status: 504)
         }
         let client = self.client
+        let endpoint = body == nil ? URL(string: snapshot.profile.baseURL + "/v1/models")! : snapshot.endpoint
+        let method = body == nil ? "GET" : "POST"
         let attempt = Task {
             try await Self.withDeadline(remaining) {
-                if let body { return try await client.send(body, snapshot: snapshot) }
-                return try await client.listModels(snapshot: snapshot)
+                try await client.send(method: method, body: body, to: endpoint, credential: snapshot.credential)
             }
         }
         upstreamTasks[id] = attempt
@@ -77,7 +78,7 @@ extension DecisionService {
         return nil
     }
 
-    static func upstreamHeaders(_ response: JevHTTPResult) -> [String: String] {
+    static func upstreamHeaders(_ response: UpstreamHTTPResult) -> [String: String] {
         var headers = ["Content-Type": response.contentType ?? "application/json"]
         if let retryAfter = response.retryAfter { headers["Retry-After"] = retryAfter }
         if let retryAfterMS = response.retryAfterMS { headers["retry-after-ms"] = retryAfterMS }
@@ -203,14 +204,14 @@ extension DecisionService {
     ) async throws -> ProxyReply {
         var detail = originalDetail
         var summary = detail.summary
-        if let limit = error as? JevResponseLimitError {
+        if let limit = error as? UpstreamResponseLimitError {
             detail.upstreamResponse = limit.prefix
             summary.metadata["response_complete"] = "false"
         }
         let mapped =
             stopping
             ? FalconError("interrupted", "Proxy stopped during request", status: 503, outcomeUnknown: true)
-            : error is JevResponseLimitError
+            : error is UpstreamResponseLimitError
                 ? FalconError(
                     "upstream_response_too_large", "Upstream response exceeded limit", status: 502, outcomeUnknown: true
                 )
@@ -222,7 +223,7 @@ extension DecisionService {
         summary.status =
             stopping
             ? .interrupted
-            : error is JevResponseLimitError
+            : error is UpstreamResponseLimitError
                 ? .invalidResponse : mapped.code == "upstream_timeout" ? .timedOut : .transportError
         summary.httpStatus = mapped.status
         summary.errorCode = mapped.code
@@ -235,7 +236,7 @@ extension DecisionService {
     }
 
     func complete(
-        _ upstream: JevHTTPResult, request: JevRequest, id: UUID, since instant: ContinuousClock.Instant,
+        _ upstream: UpstreamHTTPResult, request: JevRequest, id: UUID, since instant: ContinuousClock.Instant,
         detail originalDetail: RequestDetail
     ) async throws -> ProxyReply {
         var detail = originalDetail

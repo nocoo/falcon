@@ -20,7 +20,7 @@ private func relayFailure(unknown: Bool) -> Data {
 @Test(arguments: [401, 429, 502, 504]) func relayErrorsPreserveOriginBodyAndAudit(status: Int) async throws {
     let unknown = status >= 500
     let body = relayFailure(unknown: unknown)
-    let transport: JevClient.Transport = { request in
+    let transport: UpstreamHTTPClient.Transport = { request in
         (
             body,
             HTTPURLResponse(
@@ -48,7 +48,7 @@ private func relayFailure(unknown: Bool) -> Data {
 }
 
 @Test func relayMCPErrorRetainsUncertainOutcome() async throws {
-    let transport: JevClient.Transport = { request in
+    let transport: UpstreamHTTPClient.Transport = { request in
         (
             relayFailure(unknown: true),
             HTTPURLResponse(
@@ -72,7 +72,7 @@ private func relayFailure(unknown: Bool) -> Data {
 
 @Test func malformedRelayErrorsAreNormalizedOnlyForDelivery() async throws {
     let malformed = Data(#"{"error":{"origin":"relay","code":"","message":"Error","outcome_unknown":false}}"#.utf8)
-    let transport: JevClient.Transport = { request in
+    let transport: UpstreamHTTPClient.Transport = { request in
         (
             malformed,
             HTTPURLResponse(

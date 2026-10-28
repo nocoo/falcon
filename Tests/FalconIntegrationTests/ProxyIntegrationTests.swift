@@ -144,7 +144,7 @@ private struct SyntheticUpstream: Sendable {
 func withFixture(
     upstreamDelay: Duration = .milliseconds(40), ignoreCancellation: Bool = false, deadline: Duration = .seconds(30),
     oversizedResponse: Bool = false, upstreamStatus: Int = 200, budgetBytes: Int64 = FalconLimits.storageBytes,
-    upstreamTransport: JevClient.Transport? = nil, _ work: (ProxyFixture) async throws -> Void
+    upstreamTransport: UpstreamHTTPClient.Transport? = nil, _ work: (ProxyFixture) async throws -> Void
 ) async throws {
     let runID = UUID()
     let directory = FileManager.default.temporaryDirectory.appendingPathComponent("falcon-proxy-\(runID.uuidString)")
@@ -159,7 +159,7 @@ func withFixture(
     let upstream = SyntheticUpstream(
         upstreamDelay: upstreamDelay, ignoreCancellation: ignoreCancellation, oversizedResponse: oversizedResponse,
         upstreamStatus: upstreamStatus, calls: calls)
-    let client = JevClient { request in
+    let client = UpstreamHTTPClient { request in
         if let upstreamTransport {
             await calls.next(request)
             return try await upstreamTransport(request)
@@ -670,21 +670,25 @@ func officialPythonSDKCallsRealLoopback() async throws {
     let source = AgentSource(name: "Synthetic", profileID: UUID())
     let identity = SourceIdentity(source: source, keyID: UUID())
     let profile = UpstreamProfile(id: source.profileID, name: "Synthetic", baseURL: "http://127.0.0.1:\(port)")
-    let client = JevClient()
+    let client = UpstreamHTTPClient()
     func snapshot(_ path: String) -> ExecutionSnapshot {
         ExecutionSnapshot(
             identity: identity, profile: profile, endpoint: URL(string: "http://127.0.0.1:\(port)\(path)")!,
             credential: "synthetic-upstream-key")
     }
     do {
-        _ = try await client.send(threeQuestions, snapshot: snapshot("/v1/systemone"))
+        let value = snapshot("/v1/systemone")
+        _ = try await client.send(
+            method: "POST", body: threeQuestions, to: value.endpoint, credential: value.credential)
         Issue.record("Redirect was accepted")
     } catch let error as FalconError { #expect(error.code == "upstream_redirect") }
     #expect(await routes.redirected == 0)
     do {
-        _ = try await client.send(threeQuestions, snapshot: snapshot("/large"))
+        let value = snapshot("/large")
+        _ = try await client.send(
+            method: "POST", body: threeQuestions, to: value.endpoint, credential: value.credential)
         Issue.record("Oversized response was accepted")
-    } catch let error as JevResponseLimitError { #expect(error.prefix.count <= 4_096) }
+    } catch let error as UpstreamResponseLimitError { #expect(error.prefix.count <= 4_096) }
     server.cancel()
     _ = await server.result
 }

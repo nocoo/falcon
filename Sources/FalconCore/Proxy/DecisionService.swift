@@ -36,7 +36,7 @@ public struct ProxyReply: Sendable {
 public actor DecisionService {
     let store: DecisionStore
     let configuration: ConfigurationManager
-    let client: JevClient
+    let client: UpstreamHTTPClient
     let deadline: Duration
     var paused = false
     var storageFault = false
@@ -45,10 +45,10 @@ public actor DecisionService {
     var lastClearInstant: ContinuousClock.Instant?
     var inFlight: [UUID: Int] = [:]
     var pendingIDs: Set<UUID> = []
-    var upstreamTasks: [UUID: Task<JevHTTPResult, Error>] = [:]
+    var upstreamTasks: [UUID: Task<UpstreamHTTPResult, Error>] = [:]
 
     public init(
-        store: DecisionStore, configuration: ConfigurationManager, client: JevClient = .init(),
+        store: DecisionStore, configuration: ConfigurationManager, client: UpstreamHTTPClient = .init(),
         deadline: Duration = .seconds(FalconLimits.timeout)
     ) {
         self.store = store
@@ -213,7 +213,7 @@ public actor DecisionService {
             summary.timing.upstreamStartedMS = Self.elapsed(since: receivedInstant)
             detail.summary = summary
             try await store.update(detail)
-            let upstream: JevHTTPResult
+            let upstream: UpstreamHTTPResult
             do {
                 upstream = try await sendUpstream(effectiveBody, snapshot: snapshot, id: id, since: receivedInstant)
             } catch { return try await upstreamFailure(error, id: id, since: receivedInstant, detail: detail) }

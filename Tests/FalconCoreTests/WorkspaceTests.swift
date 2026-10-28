@@ -325,7 +325,7 @@ private struct WorkspaceFixture {
     let gate = AsyncStream<Void>.makeStream(bufferingPolicy: .bufferingNewest(1))
     defer { gate.continuation.finish() }
     let responseBody = try #require(records[0].upstreamResponse)
-    let client = JevClient { request in
+    let client = UpstreamHTTPClient { request in
         for await _ in gate.stream { break }
         let url = try #require(request.url)
         let response = try #require(HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil, headerFields: nil))
@@ -486,7 +486,7 @@ private struct WorkspaceFixture {
             "probabilities":{"synthetic":0.99,"real":0.01},"confidence":0.92}
         },"usage":{"input_tokens":4,"output_tokens":2}}
         """#.utf8)
-    let client = JevClient { request in
+    let client = UpstreamHTTPClient { request in
         #expect(request.value(forHTTPHeaderField: "Authorization") == "Bearer synthetic-upstream")
         let input = try JSONValue.decode(#require(request.httpBody))
         #expect(input["state"]?["synthetic"] == .bool(true))

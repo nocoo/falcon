@@ -285,3 +285,12 @@ reproduced the failure. The shared package build now records production mode,
 and the existing CI HTTP check first runs the same prebuilt deployment command
 with `--dry-run`. Validate build/deploy compatibility through the real shared
 workflow contract, not merely a successful bundle or a different local command.
+
+## 2026-10-28: Check the Worker gate runtime before committing
+
+A native-only commit hit the Worker index hook with Bun 1.4.4 on PATH, rather
+than the project's pinned 1.4.3, and the configured offline cache lacked the
+required packages. The hook correctly blocked the commit. An isolated, verified
+Bun 1.4.3 and a temporary allowed mirror populated an isolated cache; the
+unchanged hook then passed. Check the pinned runtime and offline cache before
+committing, and do not bypass the Worker gate for native-only changes.

@@ -49,7 +49,7 @@ import Testing
         identity: SourceIdentity(source: source, keyID: UUID()),
         profile: UpstreamProfile(id: source.profileID, name: "Gateway", baseURL: "https://fixture.invalid/api"),
         endpoint: URL(string: "https://fixture.invalid/api/v1/systemone")!, credential: "synthetic-upstream-key")
-    let client = JevClient { request in
+    let client = UpstreamHTTPClient { request in
         #expect(request.url?.absoluteString == "https://fixture.invalid/api/v1/models")
         #expect(request.httpMethod == "GET")
         #expect(request.httpBody == nil)
@@ -67,7 +67,9 @@ import Testing
                 ])!
         )
     }
-    let reply = try await client.listModels(snapshot: snapshot)
+    let reply = try await client.send(
+        method: "GET", body: nil, to: URL(string: snapshot.profile.baseURL + "/v1/models")!,
+        credential: snapshot.credential)
     #expect(reply.status == 429)
     #expect(
         DecisionService.upstreamHeaders(reply) == [

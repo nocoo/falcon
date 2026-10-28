@@ -107,7 +107,7 @@ import Testing
     }
 }
 
-@Test func jevClientForwardsOnlyFixedHeadersOnce() async throws {
+@Test func upstreamClientForwardsOnlyFixedHeadersOnce() async throws {
     let calls = RequestCounter()
     let endpoint = URL(string: "https://fixture.invalid/v1/systemone")!
     let source = AgentSource(name: "synthetic", profileID: UUID())
@@ -115,7 +115,7 @@ import Testing
     let profile = UpstreamProfile(id: source.profileID, name: "synthetic", baseURL: "https://fixture.invalid")
     let snapshot = ExecutionSnapshot(
         identity: identity, profile: profile, endpoint: endpoint, credential: "synthetic-upstream-key")
-    let client = JevClient { request in
+    let client = UpstreamHTTPClient { request in
         await calls.record(request)
         return (
             Data("{}".utf8),
@@ -123,11 +123,31 @@ import Testing
                 url: endpoint, statusCode: 200, httpVersion: nil, headerFields: ["Content-Type": "application/json"])!
         )
     }
-    let result = try await client.send(Data("{}".utf8), snapshot: snapshot)
+    let result = try await client.send(
+        method: "POST", body: Data("{}".utf8), to: snapshot.endpoint, credential: snapshot.credential)
     #expect(result.status == 200)
     #expect(await calls.count == 1)
     #expect(await calls.authorization == "Bearer synthetic-upstream-key")
     #expect(await calls.headerNames == Set(["Authorization", "Content-Type", "Accept", "User-Agent"]))
+}
+
+@Test func upstreamTransportDoesNotAssumeDecisionProtocol() async throws {
+    let endpoint = URL(string: "http://127.0.0.1:7024/v1/decisions")!
+    let input = Data(#"{"input":"synthetic","questions":[]}"#.utf8)
+    let output = Data(#"{"answers":[]}"#.utf8)
+    let client = UpstreamHTTPClient { request in
+        #expect(request.url == endpoint)
+        #expect(request.httpMethod == "POST")
+        #expect(request.httpBody == input)
+        #expect(request.value(forHTTPHeaderField: "Authorization") == "Bearer synthetic-raven-key")
+        return (
+            output,
+            HTTPURLResponse(
+                url: endpoint, statusCode: 200, httpVersion: nil, headerFields: ["Content-Type": "application/json"])!
+        )
+    }
+    let response = try await client.send(method: "POST", body: input, to: endpoint, credential: "synthetic-raven-key")
+    #expect(response.body == output)
 }
 
 private actor RequestCounter {

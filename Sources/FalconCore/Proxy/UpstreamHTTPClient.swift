@@ -1,6 +1,6 @@
 import Foundation
 
-public struct JevHTTPResult: Sendable {
+public struct UpstreamHTTPResult: Sendable {
     public let status: Int
     public let body: Data
     public let contentType: String?
@@ -51,7 +51,7 @@ public struct JevHTTPResult: Sendable {
     }
 }
 
-public struct JevClient: Sendable {
+public struct UpstreamHTTPClient: Sendable {
     public typealias Transport = @Sendable (URLRequest) async throws -> (Data, HTTPURLResponse)
     private let transport: Transport
 
@@ -59,17 +59,11 @@ public struct JevClient: Sendable {
         self.transport = transport ?? { request in try await BoundedSessionDelegate.execute(request) }
     }
 
-    public func send(_ body: Data, snapshot: ExecutionSnapshot) async throws -> JevHTTPResult {
-        try await send(body, to: snapshot.endpoint, credential: snapshot.credential)
-    }
-
-    public func listModels(snapshot: ExecutionSnapshot) async throws -> JevHTTPResult {
-        try await send(nil, to: URL(string: snapshot.profile.baseURL + "/v1/models")!, credential: snapshot.credential)
-    }
-
-    private func send(_ body: Data?, to endpoint: URL, credential: String) async throws -> JevHTTPResult {
+    public func send(method: String, body: Data?, to endpoint: URL, credential: String) async throws
+        -> UpstreamHTTPResult
+    {
         var request = URLRequest(url: endpoint)
-        request.httpMethod = body == nil ? "GET" : "POST"
+        request.httpMethod = method
         request.httpBody = body
         request.timeoutInterval = FalconLimits.timeout
         request.setValue("Bearer \(credential)", forHTTPHeaderField: "Authorization")
@@ -78,12 +72,12 @@ public struct JevClient: Sendable {
         request.setValue("Falcon/1", forHTTPHeaderField: "User-Agent")
         let (data, response) = try await transport(request)
         guard data.count <= FalconLimits.responseBytes else {
-            throw JevResponseLimitError(prefix: Data(data.prefix(4_096)))
+            throw UpstreamResponseLimitError(prefix: Data(data.prefix(4_096)))
         }
         guard !(300...399).contains(response.statusCode) else {
             throw FalconError("upstream_redirect", "Upstream redirect refused", status: 502, outcomeUnknown: true)
         }
-        return JevHTTPResult(
+        return UpstreamHTTPResult(
             status: response.statusCode, body: data, contentType: response.value(forHTTPHeaderField: "Content-Type"),
             retryAfter: response.value(forHTTPHeaderField: "Retry-After"),
             retryAfterMS: response.value(forHTTPHeaderField: "retry-after-ms"),
@@ -92,7 +86,7 @@ public struct JevClient: Sendable {
     }
 }
 
-struct JevResponseLimitError: Error, Sendable { let prefix: Data }
+struct UpstreamResponseLimitError: Error, Sendable { let prefix: Data }
 
 private final class BoundedSessionDelegate: NSObject, URLSessionDataDelegate, @unchecked Sendable {
     private let lock = NSLock()
@@ -179,7 +173,7 @@ private final class BoundedSessionDelegate: NSObject, URLSessionDataDelegate, @u
         lock.unlock()
         guard let continuation else { return }
         if oversized {
-            continuation.resume(throwing: JevResponseLimitError(prefix: Data(body.prefix(4_096))))
+            continuation.resume(throwing: UpstreamResponseLimitError(prefix: Data(body.prefix(4_096))))
         } else if let error {
             continuation.resume(throwing: error)
         } else if let response {

@@ -24,7 +24,7 @@ extension DecisionService {
                 error: upstream.relayError)
         } catch {
             let failure =
-                error is JevResponseLimitError
+                error is UpstreamResponseLimitError
                 ? FalconError("upstream_response_too_large", "Upstream response exceeded limit", status: 502)
                 : Self.localError(
                     error, fallback: FalconError("upstream_transport", "Upstream transport failed", status: 502))
