@@ -51,6 +51,8 @@
 
 ## 后续实现验证
 
+2026-10-29 对本机 Raven 7024 做了经用户授权的合成联调：临时 Falcon 实例使用独立带 marker 的 SQLite、内存凭据和随机 loopback 端口，不读取或修改正式 Falcon 配置。通过 Falcon 的 `GET /v1/models` 返回 Raven 原生 `data` 目录；一次 `POST /v1/systemone` 批量请求 `microsoft-decision-1` 的 Choice、Noul、Score，返回 HTTP 200、88 input / 3 output tokens。已核对请求和响应原文、审计记录与三题展示投影；关闭实例后验证 marker 并清理临时数据。该次只证明本机 Raven 与当前 key 的路径，不证明远程部署、其他 key 的权限或完整 UI 自动化。
+
 - Swift Package 锁定 Hummingbird 2.27.0、MCP 0.12.1、GRDB 7.11.1；已在 Xcode 27 / Swift 6.4 共同构建。
 - `swift test --enable-code-coverage` 运行 Core 与真实 loopback 集成测试。官方 Python 用例默认跳过，由 `scripts/check-sdk.sh` 单独执行。
 - SDK 检查使用官方 `typesafe-sdk==0.7.1`，连接真实 Falcon HTTP listener 和合成上游，验证三种题型、扩展字段、返回及用量；没有调用生产 Jev。

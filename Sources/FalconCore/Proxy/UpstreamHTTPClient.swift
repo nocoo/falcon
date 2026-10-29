@@ -12,17 +12,17 @@ public struct UpstreamHTTPResult: Sendable {
     let downstreamBody: Data
     public init(
         status: Int, body: Data, contentType: String? = nil, retryAfter: String? = nil, retryAfterMS: String? = nil,
-        requestID: String? = nil, errorOrigin: String? = nil
+        requestID: String? = nil, errorOrigin: String? = nil, interpretRelayErrors: Bool = false
     ) {
         self.status = status
         self.body = body
-        let isRelayError = status >= 400 && errorOrigin == "relay"
+        let isRelayError = interpretRelayErrors && status >= 400 && errorOrigin == "relay"
         let parsed = isRelayError ? Self.parseRelayError(body, status: status) : nil
         self.contentType = isRelayError && parsed == nil ? "application/json" : contentType
         self.retryAfter = retryAfter
         self.retryAfterMS = retryAfterMS
         self.requestID = requestID
-        self.errorOrigin = errorOrigin == "relay" ? "relay" : nil
+        self.errorOrigin = interpretRelayErrors && errorOrigin == "relay" ? "relay" : nil
         if isRelayError {
             relayError =
                 parsed
@@ -59,9 +59,9 @@ public struct UpstreamHTTPClient: Sendable {
         self.transport = transport ?? { request in try await BoundedSessionDelegate.execute(request) }
     }
 
-    public func send(method: String, body: Data?, to endpoint: URL, credential: String) async throws
-        -> UpstreamHTTPResult
-    {
+    public func send(
+        method: String, body: Data?, to endpoint: URL, credential: String, interpretRelayErrors: Bool = false
+    ) async throws -> UpstreamHTTPResult {
         var request = URLRequest(url: endpoint)
         request.httpMethod = method
         request.httpBody = body
@@ -82,7 +82,8 @@ public struct UpstreamHTTPClient: Sendable {
             retryAfter: response.value(forHTTPHeaderField: "Retry-After"),
             retryAfterMS: response.value(forHTTPHeaderField: "retry-after-ms"),
             requestID: response.value(forHTTPHeaderField: "x-typesafe-request-id"),
-            errorOrigin: response.value(forHTTPHeaderField: "X-Falcon-Error-Origin"))
+            errorOrigin: response.value(forHTTPHeaderField: "X-Falcon-Error-Origin"),
+            interpretRelayErrors: interpretRelayErrors)
     }
 }
 

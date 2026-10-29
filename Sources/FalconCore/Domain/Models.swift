@@ -23,26 +23,35 @@ public struct FalconError: Error, LocalizedError, Sendable, Equatable {
     public var errorDescription: String? { message }
 }
 
+public enum UpstreamProvider: String, Codable, CaseIterable, Hashable, Sendable {
+    case typeSafe = "typesafe"
+    case raven
+}
+
 public struct UpstreamProfile: Identifiable, Codable, Sendable, Equatable {
     public var id: UUID
     public var name: String
+    public var provider: UpstreamProvider
     public var baseURL: String
     public var defaultModel: String
     public var revision: Int
     public var credentialID: String
     public var enabled: Bool
     public init(
-        id: UUID = UUID(), name: String, baseURL: String = "https://api.typesafe.ai",
-        defaultModel: String = "jev-latest", revision: Int = 1, credentialID: String = "", enabled: Bool = true
+        id: UUID = UUID(), name: String, provider: UpstreamProvider = .typeSafe,
+        baseURL: String = "https://api.typesafe.ai", defaultModel: String = "jev-latest", revision: Int = 1,
+        credentialID: String = "", enabled: Bool = true
     ) {
         self.id = id
         self.name = name
+        self.provider = provider
         self.baseURL = baseURL
         self.defaultModel = defaultModel
         self.revision = revision
         self.credentialID = credentialID
         self.enabled = enabled
     }
+
 }
 
 public struct AgentSource: Identifiable, Codable, Sendable, Equatable {
@@ -174,6 +183,7 @@ public struct RequestSummary: Identifiable, Codable, Sendable, Equatable {
     public var profileID: UUID
     public var profileName: String
     public var profileRevision: Int
+    public var upstreamProvider: UpstreamProvider?
     public var baseURL: String
     public var transport: RequestTransport
     public var receivedAt: Date
@@ -197,9 +207,9 @@ public struct RequestSummary: Identifiable, Codable, Sendable, Equatable {
     public func isRetained(at date: Date) -> Bool { isStarred || expiresAt > date }
     public init(
         id: UUID = UUID(), sourceID: UUID, keyID: UUID, sourceName: String, profileID: UUID, profileName: String,
-        profileRevision: Int = 1, baseURL: String = "https://api.typesafe.ai", transport: RequestTransport = .http,
-        receivedAt: Date = Date(), status: RequestStatus = .accepted, requestedModel: String = "jev-latest",
-        starredAt: Date? = nil
+        profileRevision: Int = 1, upstreamProvider: UpstreamProvider? = nil,
+        baseURL: String = "https://api.typesafe.ai", transport: RequestTransport = .http, receivedAt: Date = Date(),
+        status: RequestStatus = .accepted, requestedModel: String = "jev-latest", starredAt: Date? = nil
     ) {
         self.id = id
         self.sourceID = sourceID
@@ -208,6 +218,7 @@ public struct RequestSummary: Identifiable, Codable, Sendable, Equatable {
         self.profileID = profileID
         self.profileName = profileName
         self.profileRevision = profileRevision
+        self.upstreamProvider = upstreamProvider
         self.baseURL = baseURL
         self.transport = transport
         self.receivedAt = receivedAt

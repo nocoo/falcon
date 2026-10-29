@@ -22,7 +22,15 @@
 
 数值保留原始数字文本，避免 `Double` 或 `Decimal` 往返改变大整数、长小数与极小值。字符串的转义和 Unicode 校验复用 Foundation；决策 JSON 拒绝重复键、无效 UTF-8 与超过 512 层的结构。MCP 的协议处理仍由官方 SDK 负责，工具参数与结构化结果单独保真封装，避免经过 SDK 的 Int/Double 转换。Token 从数值文本精确转换为 Int；概率图表使用浮点投影，不改原文。决策指纹按字段排序并规范化十进制数；超出 Int 指数范围的数值保留原拼写，不合并近似值。
 
-响应成功校验：question ID 集合一致、type 匹配；Choice winner 属于 criteria，probability key 集合一致，值有限且在 [0,1]，总和容差 0.02；confidence 在 [0,1]；Noul 在 [0,1]；Score 的 legend / probabilities 等级对应请求，score 在合法范围。容差仅用于接纳文档示例中的舍入，不重归一化、不修改返回值；非法响应存原文并标记 invalid_response，返回本地 502。usage 缺失、不完整或超出 Swift Int 可表示范围时保留 nullable，不制造 token。统计求和使用溢出检查；不可表示的总量显示不可用，原始响应仍完整保留。
+TypeSafe 响应成功校验：question ID 集合一致、type 匹配；Choice winner 属于 criteria，probability key 集合一致，值有限且在 [0,1]，总和容差 0.02；confidence 在 [0,1]；Noul 在 [0,1]；Score 的 legend / probabilities 等级对应请求，score 在合法范围。容差仅用于接纳文档示例中的舍入，不重归一化、不修改返回值；非法响应存原文并标记 invalid_response，返回本地 502。usage 缺失、不完整或超出 Swift Int 可表示范围时保留 nullable，不制造 token。统计求和使用溢出检查；不可表示的总量显示不可用，原始响应仍完整保留。
+
+## Raven 原生契约
+
+连接显式选择 Raven，不按地址或模型名称推断。Raven 的 `POST /v1/systemone` 使用 `model`、`state` 和按 ID 命名的 `questions`，但其请求和响应不承诺完全符合 TypeSafe schema。非流式 HTTP 请求正文、上游状态与响应正文保留原字节；MCP 若未提供 model，则加入该连接的默认 model。Raven 的缺失 model、usage、confidence、legend 或概率不由 Falcon 补造。已知 Choice、Noul、Score 的有效核心结果用于工作区展示；未知题型、缺失核心结果或无法安全投影的响应标记 invalid_response，原文仍可在原始证据中查看。
+
+Raven 返回 HTTP 200 的 error 或 refusal 时，HTTP 保持原状态和正文，历史标记上游失败，MCP 标记工具错误。无法安全投影的 2xx 响应同样原样返回并在历史标记 invalid_response；无效数据不参与结果聚合。两种 provider 均不自动重试或回退。
+
+Raven 的 `GET /v1/models` 原样返回 OpenAI 风格 `data`，而不是 TypeSafe 的 `models`。Raven 的缓存目录不按调用 key 过滤，不证明其模型可路由或有权限。TypeSafe SDK 的模型目录以及缺字段响应的强类型解析不保证兼容 Raven；Falcon 不伪造缺失的描述、发布日期或决策字段。
 
 ## HTTP 表面
 
@@ -31,12 +39,12 @@
 | Endpoint | 行为 |
 | --- | --- |
 | `GET /health` | 已认证后返回服务状态、产品版本 `version` 和协议版本 `api_version`；不返回来源列表、凭据、历史正文；ready 200，否则 503 |
-| `POST /v1/systemone` | 接受官方请求体；成功保留上游响应 JSON，不注入额外根字段；`X-Falcon-Request-ID` 关联观察记录 |
-| `GET /v1/models` | 按来源绑定的 profile 取上游模型；保留原状态和 body，格式为 `{"models":[{"name":"...","description":"...","release_date":"YYYY-MM-DD"}]}`；不产生决策记录、token 或推理延迟统计 |
+| `POST /v1/systemone` | 按来源绑定的 provider 接受原生请求；保留有效上游响应 JSON，不注入额外根字段；`X-Falcon-Request-ID` 关联观察记录 |
+| `GET /v1/models` | 按来源绑定的 profile 取上游目录；保留原状态和 body：TypeSafe 是 `models`，Raven 是 `data`；不产生决策记录、token 或推理延迟统计 |
 | `POST /mcp` | MCP Streamable HTTP，见后文 |
 | `GET /mcp`、`DELETE /mcp` | 已认证后 405，`Allow: POST`；首版无 SSE 与 session 删除 |
 
-未知路径 404，已知路径不支持的方法 405；Origin/Host 校验及认证在路由之前。无 CORS，OPTIONS 不开放浏览器跨域。HTTP 覆盖当前 TypeSafe OpenAPI 的推理与模型发现两个资源；官方 SDK 只需替换 API root 与 key，业务调用保持不变。Bearer scheme 不区分大小写；缺失、错误、撤销的本地 key 返回 401 与 `WWW-Authenticate: Bearer`。
+未知路径 404，已知路径不支持的方法 405；Origin/Host 校验及认证在路由之前。无 CORS，OPTIONS 不开放浏览器跨域。TypeSafe 连接覆盖当前 TypeSafe OpenAPI 的推理与模型发现两个资源；官方 SDK 只需替换 API root 与 key，业务调用保持不变。Bearer scheme 不区分大小写；缺失、错误、撤销的本地 key 返回 401 与 `WWW-Authenticate: Bearer`。
 
 HTTP 请求的 `model` 必填；官方 SDK会带默认 model。MCP 可省略 model，使用来源绑定 profile 的默认值，再构造完整上游请求。UI 同时保存收到的输入和实际送出的有效请求；不得将本地 metadata 夹入 state。
 
@@ -58,7 +66,7 @@ HTTP 请求的 `model` 必填；官方 SDK会带默认 model。MCP 可省略 mod
 
 配置采用 API root，例如 `https://api.typesafe.ai` 或网关根 `https://gateway.example/api`；规范化尾随 `/`，追加 `/v1/systemone`，预览最终地址。禁止 userinfo、query、fragment 和直接填入 `/v1/systemone` 的歧义值。
 
-正式 profile 允许 HTTPS，以及使用数字地址和显式端口的本机 `http://127.0.0.1:<port>`；不允许 LAN HTTP 或通过域名解析的 HTTP。HTTPS 的 TLS 按系统信任验证，不提供跳过验证选项。本机请求不使用系统代理，并在保存和获取连接快照时拒绝指向 Falcon 的活动监听端口。上游 URL 不能由每次客户端请求覆写。HTTP 重定向一律不跟随，返回明确错误，防止 key 随 redirect 流出。修改目标需要重新输入该目标的 key，不能把旧目标凭据自动带到新 host。允许本机连接不代表已实现其他决策协议：当前决策接口仍使用本文件中的 Jev 契约。
+正式 profile 允许 HTTPS，以及使用数字地址和显式端口的本机 `http://127.0.0.1:<port>`；不允许 LAN HTTP 或通过域名解析的 HTTP。HTTPS 的 TLS 按系统信任验证，不提供跳过验证选项。本机请求不使用系统代理，并在保存和获取连接快照时拒绝指向 Falcon 的活动监听端口。上游 URL 不能由每次客户端请求覆写。HTTP 重定向一律不跟随，返回明确错误，防止 key 随 redirect 流出。修改 provider 或目标需要重新输入凭据，不能把旧凭据自动带到新 provider 或 host。
 
 入站 Host 仅接受设置的 `127.0.0.1:port`；客户端有 Origin 时只允许同一显式 origin，其他（含 `null`）返回 403；无 Origin 的 CLI / SDK可用。拒绝 `0.0.0.0` 监听及任何 LAN 地址。客户端请求的本地 HTTP 不携带上游 key。
 

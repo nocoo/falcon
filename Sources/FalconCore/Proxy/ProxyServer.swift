@@ -159,7 +159,8 @@ public actor ProxyServer {
                 throw MCPError.internalError("Could not encode tool response")
             }
             return CallTool.Result(
-                content: [.text(text: text, annotations: nil, _meta: nil)], isError: reply.status >= 400)
+                content: [.text(text: text, annotations: nil, _meta: nil)],
+                isError: reply.status >= 400 || reply.error != nil)
         }
         do { try await server.start(transport: transport) } catch { return Self.failure(500, "mcp_unavailable") }
         let timeout = Task {
@@ -186,7 +187,7 @@ public actor ProxyServer {
     }
 
     private static func toolPayload(_ reply: ProxyReply) -> JSONValue {
-        if reply.status >= 400 {
+        if reply.status >= 400 || reply.error != nil {
             let origin = reply.headers["X-Falcon-Error-Origin"] ?? (reply.error == nil ? "upstream" : "falcon")
             let error =
                 reply.error
@@ -308,7 +309,8 @@ extension ProxyServer {
 enum JevMCPTool {
     static func tool() throws -> Tool {
         Tool(
-            name: "jev_decide", description: "Ask Jev for a typed decision. Model output is not execution permission.",
+            name: "jev_decide",
+            description: "Ask the configured upstream for a typed decision. Model output is not execution permission.",
             inputSchema: try JSONDecoder().decode(Value.self, from: inputSchema().data()),
             outputSchema: try JSONDecoder().decode(Value.self, from: outputSchema().data()))
     }

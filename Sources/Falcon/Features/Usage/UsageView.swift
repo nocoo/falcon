@@ -15,7 +15,9 @@ struct UsageView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: FalconTheme.Space.section) {
-                PageHeading(title: "Decision activity", subtitle: "Understand how your agents use Jev over time.") {
+                PageHeading(
+                    title: "Decision activity", subtitle: "Understand how your agents use decision models over time."
+                ) {
                     HStack(spacing: FalconTheme.Space.compact) {
                         Picker("Time range", selection: $model.hours) {
                             Text("1 hour").tag(1)

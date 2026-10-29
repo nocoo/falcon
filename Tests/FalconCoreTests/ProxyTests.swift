@@ -150,6 +150,19 @@ import Testing
     #expect(response.body == output)
 }
 
+@Test(arguments: ["choice", "noul", "score", "unknown"]) func ravenMissingCoreDecisionIsNotAValidProjection(
+    type: String
+) throws {
+    let question: JSONValue = .object([
+        "type": .string(type), "criteria": type == "score" ? .array([.string("low")]) : .object([:]),
+    ])
+    let request = try DecisionRequest(
+        .object(["model": .string("synthetic"), "state": .string("synthetic"), "questions": .object(["q": question])]),
+        provider: .raven, defaultModel: nil)
+    let response: JSONValue = .object(["answers": .object(["q": .object(["type": .string(type)])])])
+    #expect(throws: FalconError.self) { try RavenResponse(response, request: request) }
+}
+
 private actor RequestCounter {
     private(set) var count = 0
     private(set) var authorization: String?

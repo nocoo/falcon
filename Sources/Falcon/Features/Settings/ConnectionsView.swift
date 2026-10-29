@@ -12,7 +12,7 @@ struct ConnectionsView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: FalconTheme.Space.section) {
-                PageHeading(title: "Connections", subtitle: "Connect directly to Jev or through Falcon relay.") {
+                PageHeading(title: "Connections", subtitle: "Connect to TypeSafe, Falcon relay, or Raven.") {
                     Button {
                         editor = ConnectionEditorPresentation(profile: nil)
                     } label: {
@@ -24,9 +24,10 @@ struct ConnectionsView: View {
                         VStack(alignment: .leading, spacing: FalconTheme.Space.medium) {
                             Image(systemName: "arrow.up.right.square").font(FalconTheme.featureSymbol).foregroundStyle(
                                 FalconTheme.accent)
-                            Text("Connect your first Jev endpoint").font(FalconTheme.sectionTitle)
+                            Text("Connect your first decision provider").font(FalconTheme.sectionTitle)
                             Text(
-                                "Add a TypeSafe API key or Falcon relay token, then create a local key for each agent. "
+                                "Add a TypeSafe key, Falcon relay token, or Raven key, "
+                                    + "then create a local key for each agent. "
                                     + "Several sources can share this connection."
                             ).foregroundStyle(FalconTheme.secondary).lineSpacing(FalconTheme.Space.small)
                             Button("Add connection") { editor = ConnectionEditorPresentation(profile: nil) }
@@ -46,6 +47,9 @@ struct ConnectionsView: View {
                             VStack(alignment: .leading, spacing: FalconTheme.Space.regular) {
                                 HStack(spacing: FalconTheme.Space.compact) {
                                     Text(profile.name).font(FalconTheme.sectionTitle)
+                                    Pill(
+                                        text: profile.provider == .raven ? "Raven" : "TypeSafe",
+                                        color: FalconTheme.secondary)
                                     Pill(
                                         text: profile.enabled ? "Enabled" : "Disabled",
                                         color: profile.enabled ? FalconTheme.success : FalconTheme.tertiary)
@@ -110,6 +114,7 @@ private struct ConnectionEditorPresentation: Identifiable {
 private struct ConnectionEditor: View {
     let model: WorkspaceModel
     let profile: UpstreamProfile?
+    @State private var provider: UpstreamProvider = .typeSafe
     @State private var name = "TypeSafe"
     @State private var baseURL = "https://api.typesafe.ai"
     @State private var defaultModel = "jev-latest"
@@ -124,18 +129,28 @@ private struct ConnectionEditor: View {
             Text(profile == nil ? "Add connection" : "Edit connection").font(FalconTheme.title).tracking(
                 FalconTheme.titleTracking)
             VStack(alignment: .leading, spacing: FalconTheme.Space.regular) {
+                Text("Provider").font(FalconTheme.label)
+                Picker("Provider", selection: $provider) {
+                    Text("TypeSafe / Falcon relay").tag(UpstreamProvider.typeSafe)
+                    Text("Raven").tag(UpstreamProvider.raven)
+                }.pickerStyle(.segmented).labelsHidden()
                 Text("Name").font(FalconTheme.label)
                 TextField("Name", text: $name)
                 HStack {
                     Text("API root · HTTPS or 127.0.0.1 HTTP").font(FalconTheme.label)
                     Spacer()
-                    Button("Direct") { selectEndpoint("https://api.typesafe.ai", name: "TypeSafe") }.buttonStyle(
-                        FalconButtonStyle())
-                    Button("Falcon relay") { selectEndpoint("https://falcon.hexly.ai", name: "Falcon relay") }
-                        .buttonStyle(FalconButtonStyle())
+                    if provider == .typeSafe {
+                        Button("Direct") { selectEndpoint("https://api.typesafe.ai", name: "TypeSafe") }.buttonStyle(
+                            FalconButtonStyle())
+                        Button("Falcon relay") { selectEndpoint("https://falcon.hexly.ai", name: "Falcon relay") }
+                            .buttonStyle(FalconButtonStyle())
+                    } else {
+                        Button("Local Raven") { selectEndpoint("http://127.0.0.1:7024", name: "Raven") }.buttonStyle(
+                            FalconButtonStyle())
+                    }
                 }
                 TextField("Base API", text: $baseURL)
-                Text("Default model · MCP only").font(FalconTheme.label)
+                Text("Default model · MCP & connection test").font(FalconTheme.label)
                 TextField("Default model", text: $defaultModel)
                 Text(profile == nil ? "Bearer credential" : "Replace Bearer credential").font(FalconTheme.label)
                 SecureField("Upstream Bearer credential", text: $key)
@@ -148,9 +163,9 @@ private struct ConnectionEditor: View {
                 horizontal: false, vertical: true)
             Text(
                 profile == nil
-                    ? "Use your official API key for direct access, or your fixed relay token for the proxy. "
+                    ? "Use the key issued for this provider. Raven also supports a remote HTTPS API root. "
                         + "Credentials are saved in ~/.config/falcon/credentials.json. No automatic fallback."
-                    : "Leave the credential empty to keep it. A new target requires its own credential. "
+                    : "Leave the credential empty to keep it. A new provider or target requires its own credential. "
                         + "Changes apply to new requests."
             ).font(FalconTheme.detail).foregroundStyle(FalconTheme.secondary).lineSpacing(FalconTheme.Space.small)
             if let error { Text(error).foregroundStyle(FalconTheme.danger).font(FalconTheme.detail) }
@@ -166,10 +181,19 @@ private struct ConnectionEditor: View {
         }.padding(FalconTheme.Space.sheet).frame(width: FalconTheme.Layout.sheetWidth).background(FalconTheme.canvas)
             .foregroundStyle(FalconTheme.ink).onAppear {
                 if let profile {
+                    provider = profile.provider
                     name = profile.name
                     baseURL = profile.baseURL
                     defaultModel = profile.defaultModel
                     enabled = profile.enabled
+                }
+            }.onChange(of: provider) { old, new in
+                guard old != new else { return }
+                key = ""
+                if profile == nil {
+                    name = new == .raven ? "Raven" : "TypeSafe"
+                    baseURL = new == .raven ? "http://127.0.0.1:7024" : "https://api.typesafe.ai"
+                    defaultModel = new == .raven ? "microsoft-decision-1" : "jev-latest"
                 }
             }
     }
@@ -186,6 +210,7 @@ private struct ConnectionEditor: View {
         defer { saving = false }
         do {
             var value = profile ?? UpstreamProfile(name: name)
+            value.provider = provider
             value.name = name
             value.baseURL = baseURL
             value.defaultModel = defaultModel

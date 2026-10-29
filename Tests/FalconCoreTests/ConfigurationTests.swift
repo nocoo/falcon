@@ -52,6 +52,61 @@ import Testing
     try FileManager.default.removeItem(at: directory)
 }
 
+@Test(arguments: [UpstreamProvider.typeSafe, .raven])
+func configurationProviderChangesRequireNewCredentialsAndPreserveSnapshots(provider: UpstreamProvider) async throws {
+    let directory = FileManager.default.temporaryDirectory.appendingPathComponent(
+        "FalconProviderConfigurationTests-\(UUID().uuidString)")
+    let marker = UUID()
+    let store = try DecisionStore(path: directory.appendingPathComponent("store.sqlite").path, testRunID: marker)
+    let vault = CredentialVault.memory()
+    let manager = ConfigurationManager(store: store, vault: vault)
+    let profile = try await manager.saveProfile(
+        UpstreamProfile(name: "Synthetic", provider: provider, baseURL: "https://shared.example.test"),
+        apiKey: "synthetic-original")
+    let issued = try await manager.createSource(name: "Agent", profileID: profile.id)
+    let first = try await manager.acquire(token: issued.token)
+    let second = try await manager.acquire(token: issued.token)
+    var edited = profile
+    edited.provider = provider == .typeSafe ? .raven : .typeSafe
+    edited.credentialID = UUID().uuidString
+    let failure = FalconError("credential_required", "A key is required for a new upstream target.")
+    await #expect(throws: failure) { try await manager.saveProfile(edited, apiKey: nil) }
+    await #expect(throws: failure) { try await manager.saveProfile(edited, apiKey: "") }
+    #expect(try await store.profiles() == [profile])
+    #expect(try vault.ownedIDs() == [profile.credentialID])
+
+    let updated = try await manager.saveProfile(edited, apiKey: "synthetic-replacement")
+    #expect(updated.id == profile.id && updated.provider == edited.provider)
+    #expect(updated.baseURL == profile.baseURL && updated.revision == profile.revision + 1)
+    #expect(updated.credentialID != profile.credentialID && updated.credentialID != edited.credentialID)
+    #expect(try await store.sources().map(\.id) == [issued.source.id])
+    #expect(try await store.sourceKeys().map(\.id) == [issued.key.id])
+    #expect(first.profile == profile && second.profile == profile)
+    #expect(first.credential == "synthetic-original" && second.credential == "synthetic-original")
+    let replacement = try await manager.acquire(token: issued.token)
+    #expect(replacement.profile == updated && replacement.credential == "synthetic-replacement")
+    #expect(replacement.endpoint == first.endpoint)
+    #expect(replacement.identity.source.id == first.identity.source.id)
+    #expect(replacement.identity.keyID == first.identity.keyID)
+    await manager.release(first)
+    #expect(try vault.read(id: profile.credentialID) == "synthetic-original")
+    await manager.release(second)
+    #expect(try vault.read(id: profile.credentialID) == nil)
+
+    var renamed = updated
+    renamed.name = "Renamed"
+    let saved = try await manager.saveProfile(renamed, apiKey: nil)
+    #expect(saved.provider == updated.provider && saved.credentialID == updated.credentialID)
+    #expect(replacement.profile == updated)
+    await manager.release(replacement)
+    #expect(try vault.read(id: updated.credentialID) == "synthetic-replacement")
+    guard try await store.testMarkerMatches(marker) else {
+        throw FalconError("test_marker_mismatch", "Test cleanup refused.")
+    }
+    try await store.close()
+    try FileManager.default.removeItem(at: directory)
+}
+
 @Test func configurationRejectsInvalidTargetsAndDisabledSources() async throws {
     let directory = FileManager.default.temporaryDirectory.appendingPathComponent(
         "FalconConfigurationTests-\(UUID().uuidString)")

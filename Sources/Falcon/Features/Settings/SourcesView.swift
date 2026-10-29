@@ -167,9 +167,9 @@ struct SourcesView: View {
         Surface {
             VStack(alignment: .leading, spacing: FalconTheme.Space.medium) {
                 Text("Connect an agent").font(FalconTheme.sectionTitle)
-                Text("Use the TypeSafe SDK unchanged. Replace only its API root and API key with this local source.")
-                    .font(FalconTheme.detail).foregroundStyle(FalconTheme.secondary).fixedSize(
-                        horizontal: false, vertical: true)
+                Text("Use this local source key with the selected connection's native decision API.").font(
+                    FalconTheme.detail
+                ).foregroundStyle(FalconTheme.secondary).fixedSize(horizontal: false, vertical: true)
                 endpoint("API root · base_url", "http://127.0.0.1:\(port)")
                 ViewThatFits(in: .horizontal) {
                     HStack(alignment: .top, spacing: FalconTheme.Space.section) { endpointMethods }
@@ -179,12 +179,12 @@ struct SourcesView: View {
                     FalconTheme.detail
                 ).foregroundStyle(FalconTheme.secondary).fixedSize(horizontal: false, vertical: true)
                 Text(
-                    "Model discovery returns a models array with name, description, and release_date (YYYY-MM-DD). "
-                        + "Names and aliases come from the source's connection, not a fixed Falcon list."
+                    "TypeSafe returns a models array; Raven returns its native data array, which may include "
+                        + "models unavailable to this source. The TypeSafe SDK requires TypeSafe-shaped responses."
                 ).font(FalconTheme.detail).foregroundStyle(FalconTheme.secondary).fixedSize(
                     horizontal: false, vertical: true)
                 HStack(spacing: FalconTheme.Space.compact) {
-                    Button("Copy SDK template") { copy(sdkTemplate) }.buttonStyle(FalconButtonStyle())
+                    Button("Copy TypeSafe SDK template") { copy(sdkTemplate) }.buttonStyle(FalconButtonStyle())
                     Button("Copy MCP template") { copy(mcpTemplate) }.buttonStyle(FalconButtonStyle())
                 }
                 Text(
@@ -205,6 +205,7 @@ struct SourcesView: View {
 
     private var sdkTemplate: String {
         """
+        # TypeSafe connections use the official SDK; Raven response schemas may differ.
         from typesafe_sdk import RetryPolicy, TypeSafeClient
 
         client = TypeSafeClient(

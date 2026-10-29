@@ -29,6 +29,10 @@ private enum StoreSetup {
                     default_model TEXT NOT NULL, revision INTEGER NOT NULL,
                     credential_id TEXT NOT NULL, enabled INTEGER NOT NULL
                 );
+                CREATE TABLE IF NOT EXISTS upstream_profile_providers (
+                    profile_id TEXT PRIMARY KEY, kind TEXT NOT NULL,
+                    FOREIGN KEY (profile_id) REFERENCES upstream_profiles(id) ON DELETE CASCADE
+                );
                 CREATE TABLE IF NOT EXISTS sources (
                     id TEXT PRIMARY KEY, name TEXT NOT NULL, profile_id TEXT NOT NULL,
                     enabled INTEGER NOT NULL, archived INTEGER NOT NULL, created_at REAL NOT NULL,
@@ -265,9 +269,15 @@ public actor DecisionStore {
             in: db, bufferingPolicy: .bufferingNewest(1))
     }
 
+    private static let profileSQL = """
+        SELECT upstream_profiles.*, upstream_profile_providers.profile_id AS provider_profile_id,
+            upstream_profile_providers.kind AS provider_kind FROM upstream_profiles
+        LEFT JOIN upstream_profile_providers ON upstream_profile_providers.profile_id=upstream_profiles.id
+        """
+
     public func profiles() throws -> [UpstreamProfile] {
         try db.read { database in
-            try Row.fetchAll(database, sql: "SELECT * FROM upstream_profiles ORDER BY name, id").map(Self.profile)
+            try Row.fetchAll(database, sql: "\(Self.profileSQL) ORDER BY name, id").map(Self.profile)
         }
     }
 
@@ -285,6 +295,11 @@ public actor DecisionStore {
                     profile.id.uuidString, profile.name, profile.baseURL, profile.defaultModel, profile.revision,
                     profile.credentialID, profile.enabled,
                 ])
+            try database.execute(
+                sql: """
+                    INSERT INTO upstream_profile_providers (profile_id, kind) VALUES (?, ?)
+                    ON CONFLICT(profile_id) DO UPDATE SET kind=excluded.kind
+                    """, arguments: [profile.id.uuidString, profile.provider.rawValue])
         }
     }
 
@@ -370,10 +385,10 @@ public actor DecisionStore {
             let source = Self.source(sourceRow)
             guard
                 let profileRow = try Row.fetchOne(
-                    database, sql: "SELECT * FROM upstream_profiles WHERE id=?",
+                    database, sql: "\(Self.profileSQL) WHERE upstream_profiles.id=?",
                     arguments: [source.profileID.uuidString])
             else { return nil }
-            return (SourceIdentity(source: source, keyID: key.id), Self.profile(profileRow))
+            return (SourceIdentity(source: source, keyID: key.id), try Self.profile(profileRow))
         }
     }
 
@@ -825,7 +840,9 @@ public actor DecisionStore {
         guard let data = detail.effectiveRequest, let request = try? JSONValue.decode(data),
             let questions = request["questions"]?.objectValue
         else { return [] }
-        let answers = detail.upstreamResponse.flatMap { try? JSONValue.decode($0)["answers"]?.objectValue } ?? [:]
+        let answers =
+            detail.summary.status == .succeeded
+            ? detail.upstreamResponse.flatMap { try? JSONValue.decode($0)["answers"]?.objectValue } ?? [:] : [:]
         return try questions.map { id, definition in
             let answer = answers[id]
             let probabilities =
@@ -871,9 +888,18 @@ public actor DecisionStore {
         }
     }
 
-    private static func profile(_ row: Row) -> UpstreamProfile {
-        UpstreamProfile(
-            id: UUID(uuidString: row["id"] as String)!, name: row["name"], baseURL: row["base_url"],
+    private static func profile(_ row: Row) throws -> UpstreamProfile {
+        var provider = UpstreamProvider.typeSafe
+        let providerID: String? = row["provider_profile_id"]
+        if providerID != nil {
+            let value: DatabaseValue = row["provider_kind"]
+            guard case .string(let kind) = value.storage, let storedProvider = UpstreamProvider(rawValue: kind) else {
+                throw FalconError("invalid_upstream_provider", "Stored upstream provider is invalid.")
+            }
+            provider = storedProvider
+        }
+        return UpstreamProfile(
+            id: UUID(uuidString: row["id"] as String)!, name: row["name"], provider: provider, baseURL: row["base_url"],
             defaultModel: row["default_model"], revision: row["revision"], credentialID: row["credential_id"],
             enabled: row["enabled"])
     }

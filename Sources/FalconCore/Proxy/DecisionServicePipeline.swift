@@ -30,7 +30,9 @@ extension DecisionService {
         let method = body == nil ? "GET" : "POST"
         let attempt = Task {
             try await Self.withDeadline(remaining) {
-                try await client.send(method: method, body: body, to: endpoint, credential: snapshot.credential)
+                try await client.send(
+                    method: method, body: body, to: endpoint, credential: snapshot.credential,
+                    interpretRelayErrors: snapshot.profile.provider == .typeSafe)
             }
         }
         upstreamTasks[id] = attempt
@@ -124,9 +126,9 @@ extension DecisionService {
     }
 
     static func prepare(
-        body: Data, defaultModel: String?, receivedInstant: ContinuousClock.Instant, summary: inout RequestSummary,
+        body: Data, provider: UpstreamProvider, receivedInstant: ContinuousClock.Instant, summary: inout RequestSummary,
         detail: inout RequestDetail
-    ) throws -> (JevRequest, Data) {
+    ) throws -> (DecisionRequest, Data) {
         guard body.count <= FalconLimits.requestBytes, (detail.receivedRequest?.count ?? 0) <= FalconLimits.requestBytes
         else {
             detail.receivedRequest = nil
@@ -134,8 +136,10 @@ extension DecisionService {
             throw FalconError("request_too_large", "Request body exceeded limit", status: 413)
         }
         summary.timing.bodyReceivedMS = elapsed(since: receivedInstant)
-        let request = try JevRequest(JSONValue.decode(body), defaultModel: defaultModel)
-        let effectiveBody = try request.value.data()
+        let value = try JSONValue.decode(body)
+        let defaultModel = summary.transport == .mcp ? summary.requestedModel : nil
+        let request = try DecisionRequest(value, provider: provider, defaultModel: defaultModel)
+        let effectiveBody = try provider == .raven && value["model"] != nil ? body : request.value.data()
         guard effectiveBody.count <= FalconLimits.requestBytes else {
             detail.receivedRequest = nil
             summary.timing.bodyReceivedMS = nil
@@ -236,26 +240,68 @@ extension DecisionService {
     }
 
     func complete(
-        _ upstream: UpstreamHTTPResult, request: JevRequest, id: UUID, since instant: ContinuousClock.Instant,
+        _ upstream: UpstreamHTTPResult, request: DecisionRequest, id: UUID, since instant: ContinuousClock.Instant,
         detail originalDetail: RequestDetail
     ) async throws -> ProxyReply {
         var detail = originalDetail
         var summary = detail.summary
         summary.timing.responseReceivedMS = Self.elapsed(since: instant)
         detail.upstreamResponse = upstream.body
+        Self.projectResponse(upstream, request: request, summary: &summary)
+        summary.timing.terminalMS = Self.elapsed(since: instant)
+        detail.summary = summary
+        try await store.update(detail)
+        guard try await store.detail(id: id) != nil else { throw AuditLostError() }
+        if request.jev == nil, (200...299).contains(upstream.status), summary.status != .succeeded {
+            var headers = Self.upstreamHeaders(upstream)
+            headers["X-Falcon-Error-Origin"] = "upstream"
+            return ProxyReply(
+                status: upstream.status, body: upstream.body, headers: headers, requestID: id,
+                error: FalconError(
+                    summary.errorCode ?? "invalid_response", summary.errorMessage ?? "Invalid Raven response",
+                    status: upstream.status, outcomeUnknown: summary.status == .invalidResponse),
+                receivedInstant: instant)
+        }
+        if summary.status == .succeeded || summary.status == .upstreamError {
+            return ProxyReply(
+                status: summary.httpStatus ?? 502, body: upstream.downstreamBody,
+                headers: Self.upstreamHeaders(upstream), requestID: id, error: upstream.relayError,
+                receivedInstant: instant)
+        }
+        return Self.errorReply(
+            FalconError("invalid_response", "Invalid Jev response", status: 502, outcomeUnknown: true), id: id,
+            instant: instant)
+    }
+
+    private static func projectResponse(
+        _ upstream: UpstreamHTTPResult, request: DecisionRequest, summary: inout RequestSummary
+    ) {
         summary.httpStatus = upstream.status
         if (200...299).contains(upstream.status) {
             do {
-                let answer = try JevResponse(JSONValue.decode(upstream.body), request: request)
-                summary.status = .succeeded
-                summary.resolvedModel = answer.resolvedModel
-                summary.inputTokens = answer.inputTokens
-                summary.outputTokens = answer.outputTokens
+                let value = try JSONValue.decode(upstream.body)
+                if let jev = request.jev {
+                    let answer = try JevResponse(value, request: jev)
+                    summary.status = .succeeded
+                    summary.resolvedModel = answer.resolvedModel
+                    summary.inputTokens = answer.inputTokens
+                    summary.outputTokens = answer.outputTokens
+                } else {
+                    let answer = try RavenResponse(value, request: request)
+                    summary.status = answer.refused ? .upstreamError : .succeeded
+                    summary.resolvedModel = answer.model
+                    summary.inputTokens = answer.inputTokens
+                    summary.outputTokens = answer.outputTokens
+                    if answer.refused {
+                        summary.errorCode = "upstream_refusal"
+                        summary.errorMessage = "Raven returned an error or refusal"
+                    }
+                }
             } catch {
                 summary.status = .invalidResponse
-                summary.httpStatus = 502
+                summary.httpStatus = request.jev == nil ? upstream.status : 502
                 summary.errorCode = "invalid_response"
-                summary.errorMessage = "Invalid Jev response"
+                summary.errorMessage = request.jev == nil ? "Invalid Raven response" : "Invalid Jev response"
             }
         } else {
             summary.status = .upstreamError
@@ -267,19 +313,6 @@ extension DecisionService {
                 summary.metadata["outcome_unknown"] = String(relay.outcomeUnknown)
             }
         }
-        summary.timing.terminalMS = Self.elapsed(since: instant)
-        detail.summary = summary
-        try await store.update(detail)
-        guard try await store.detail(id: id) != nil else { throw AuditLostError() }
-        if summary.status == .succeeded || summary.status == .upstreamError {
-            return ProxyReply(
-                status: summary.httpStatus ?? 502, body: upstream.downstreamBody,
-                headers: Self.upstreamHeaders(upstream), requestID: id, error: upstream.relayError,
-                receivedInstant: instant)
-        }
-        return Self.errorReply(
-            FalconError("invalid_response", "Invalid Jev response", status: 502, outcomeUnknown: true), id: id,
-            instant: instant)
     }
 
 }

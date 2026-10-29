@@ -141,8 +141,8 @@ public actor DecisionService {
             id: id, sourceID: snapshot.identity.source.id, keyID: snapshot.identity.keyID,
             sourceName: snapshot.identity.source.name, profileID: snapshot.profile.id,
             profileName: snapshot.profile.name, profileRevision: snapshot.profile.revision,
-            baseURL: snapshot.profile.baseURL, receivedAt: receivedAt, status: .rejected,
-            requestedModel: snapshot.profile.defaultModel)
+            upstreamProvider: snapshot.profile.provider, baseURL: snapshot.profile.baseURL, receivedAt: receivedAt,
+            status: .rejected, requestedModel: snapshot.profile.defaultModel)
         summary.metadata = metadata.merging(["body_complete": "false"]) { _, new in new }
         summary.httpStatus = status
         summary.errorCode = code
@@ -192,16 +192,17 @@ public actor DecisionService {
         var summary = RequestSummary(
             id: id, sourceID: sourceID, keyID: snapshot.identity.keyID, sourceName: snapshot.identity.source.name,
             profileID: snapshot.profile.id, profileName: snapshot.profile.name,
-            profileRevision: snapshot.profile.revision, baseURL: snapshot.profile.baseURL, transport: transport,
-            receivedAt: receivedAt, requestedModel: snapshot.profile.defaultModel)
+            profileRevision: snapshot.profile.revision, upstreamProvider: snapshot.profile.provider,
+            baseURL: snapshot.profile.baseURL, transport: transport, receivedAt: receivedAt,
+            requestedModel: snapshot.profile.defaultModel)
         summary.metadata = metadata
         var detail = RequestDetail(summary: summary, receivedRequest: receivedRequest ?? body)
         var reserved = false
         defer { if reserved { Task { await self.releaseReservation(id) } } }
         do {
             let (request, effectiveBody) = try Self.prepare(
-                body: body, defaultModel: transport == .mcp ? snapshot.profile.defaultModel : nil,
-                receivedInstant: receivedInstant, summary: &summary, detail: &detail)
+                body: body, provider: snapshot.profile.provider, receivedInstant: receivedInstant, summary: &summary,
+                detail: &detail)
             detail.summary = summary
             detail.effectiveRequest = effectiveBody
             try await store.reserve(

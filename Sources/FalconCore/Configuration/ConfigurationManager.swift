@@ -74,7 +74,7 @@ public actor ConfigurationManager {
             !profile.defaultModel.isEmpty, profile.defaultModel.utf8.count <= 200
         else { throw FalconError("invalid_profile", "Profile name or model is invalid.") }
         let current = try await store.profiles().first { $0.id == profile.id }
-        let targetChanged = current.map { $0.baseURL != baseURL } ?? true
+        let targetChanged = current.map { $0.baseURL != baseURL || $0.provider != profile.provider } ?? true
         if targetChanged && (apiKey?.isEmpty ?? true) {
             throw FalconError("credential_required", "A key is required for a new upstream target.")
         }
@@ -83,8 +83,9 @@ public actor ConfigurationManager {
             throw FalconError("credential_required", "An upstream key is required.")
         }
         let newVersion = UpstreamProfile(
-            id: profile.id, name: profile.name, baseURL: baseURL, defaultModel: profile.defaultModel,
-            revision: (current?.revision ?? 0) + 1, credentialID: newID, enabled: profile.enabled)
+            id: profile.id, name: profile.name, provider: profile.provider, baseURL: baseURL,
+            defaultModel: profile.defaultModel, revision: (current?.revision ?? 0) + 1, credentialID: newID,
+            enabled: profile.enabled)
         if let apiKey { try vault.write(id: newID, value: apiKey) }
         do { try await store.saveProfile(newVersion) } catch {
             if apiKey != nil { try? vault.remove(id: newID) }

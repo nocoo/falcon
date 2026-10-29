@@ -1,9 +1,10 @@
 import Foundation
+import GRDB
 import Testing
 
 @testable import FalconCore
 
-private struct StorageFixture {
+struct StorageFixture {
     let directory: URL
     let runID = UUID()
     let store: DecisionStore
@@ -18,6 +19,13 @@ private struct StorageFixture {
             path: directory.appendingPathComponent("store.sqlite").path, testRunID: runID, budgetBytes: budgetBytes)
     }
 
+    func connection() async throws -> DatabaseQueue {
+        guard try await store.testMarkerMatches(runID) else {
+            throw FalconError("test_marker_mismatch", "Test database access refused.")
+        }
+        return try DatabaseQueue(path: directory.appendingPathComponent("store.sqlite").path)
+    }
+
     func finish() async throws {
         #expect(try await store.testMarkerMatches(runID))
         guard try await store.testMarkerMatches(runID) else {
@@ -27,7 +35,7 @@ private struct StorageFixture {
     }
 }
 
-private func sampleDetail(
+func sampleDetail(
     id: UUID = UUID(), receivedAt: Date = Date(), status: RequestStatus = .accepted, sourceID: UUID = UUID(),
     questionCount: Int = 1
 ) -> RequestDetail {
@@ -49,7 +57,7 @@ private func sampleDetail(
         summary: summary, receivedRequest: request, effectiveRequest: request, upstreamResponse: response)
 }
 
-private func projectedDetail(
+func projectedDetail(
     at time: Date, status: RequestStatus = .succeeded, questions: [String: JSONValue], answers: [String: JSONValue],
     requestedModel: String = "requested", resolvedModel: String? = nil, inputTokens: Int? = nil,
     outputTokens: Int? = nil, terminalMS: Double? = 10
@@ -69,7 +77,7 @@ private func projectedDetail(
         summary: summary, receivedRequest: request, effectiveRequest: request, upstreamResponse: response)
 }
 
-private func persist(_ detail: RequestDetail, in store: DecisionStore) async throws {
+func persist(_ detail: RequestDetail, in store: DecisionStore) async throws {
     try await store.reserve(
         requestID: detail.id, requestBytes: detail.receivedRequest!.count, questionCount: detail.summary.questionCount)
     try await store.insert(detail)
