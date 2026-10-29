@@ -1,6 +1,6 @@
 # 06 · 调研证据
 
-核对日期：2026-09-25。以下区分官方资料、最初的离线探针与后续实现验证。未接触真实上游凭据、未修改 Keychain、证书或系统 ACL。
+初次核对日期：2026-09-25。以下区分官方资料、最初的离线探针与后续实现验证。初次调研未接触真实上游凭据；后续经授权的本机联调单独记录。未修改 Keychain、证书或系统 ACL。
 
 ## TypeSafe 官方资料
 
@@ -52,6 +52,8 @@
 ## 后续实现验证
 
 2026-10-29 对本机 Raven 7024 做了经用户授权的合成联调：临时 Falcon 实例使用独立带 marker 的 SQLite、内存凭据和随机 loopback 端口，不读取或修改正式 Falcon 配置。通过 Falcon 的 `GET /v1/models` 返回 Raven 原生 `data` 目录；一次 `POST /v1/systemone` 批量请求 `microsoft-decision-1` 的 Choice、Noul、Score，返回 HTTP 200、88 input / 3 output tokens。已核对请求和响应原文、审计记录与三题展示投影；关闭实例后验证 marker 并清理临时数据。该次只证明本机 Raven 与当前 key 的路径，不证明远程部署、其他 key 的权限或完整 UI 自动化。
+
+Raven 接入的独立静态复审对象为提交 `2d36ef4c50383381136a64dfa3ccd6f1737628da` 的 tree `e9b1fcc751e63f55ce5527bfcc0a4db9c9aa868c`，基线为 `59e8f4f`。早期审查指出缺少核心决策结果时可能错误记为成功；该 tree 已修复并增加 HTTP/MCP 测试。最终只读复审未发现已核实的 P1/P2 问题；它不替代运行测试或远程 Raven 验收。
 
 - Swift Package 锁定 Hummingbird 2.27.0、MCP 0.12.1、GRDB 7.11.1；已在 Xcode 27 / Swift 6.4 共同构建。
 - `swift test --enable-code-coverage` 运行 Core 与真实 loopback 集成测试。官方 Python 用例默认跳过，由 `scripts/check-sdk.sh` 单独执行。
