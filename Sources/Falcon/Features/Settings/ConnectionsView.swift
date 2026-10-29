@@ -48,16 +48,19 @@ struct ConnectionsView: View {
                                 HStack(spacing: FalconTheme.Space.compact) {
                                     Text(profile.name).font(FalconTheme.sectionTitle)
                                     Pill(
-                                        text: profile.provider == .raven ? "Raven" : "TypeSafe",
-                                        color: FalconTheme.secondary)
-                                    Pill(
                                         text: profile.enabled ? "Enabled" : "Disabled",
                                         color: profile.enabled ? FalconTheme.success : FalconTheme.tertiary)
                                 }
                                 Text(profile.baseURL).font(FalconTheme.mono).foregroundStyle(FalconTheme.secondary)
                                     .textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
                                 HStack(spacing: FalconTheme.Space.medium) {
-                                    Label(profile.defaultModel, systemImage: "cpu")
+                                    DecisionHoverCard(accessibilityLabel: "Decision provider and default model") {
+                                        Label("Decision", systemImage: "cpu").foregroundStyle(FalconTheme.accent)
+                                    } content: {
+                                        DecisionMetadataCard(
+                                            provider: profile.provider, modelLabel: "Default model",
+                                            model: profile.defaultModel)
+                                    }
                                     Label(
                                         "\(model.sources.filter { $0.profileID == profile.id && !$0.archived }.count) sources",
                                         systemImage: "point.3.connected.trianglepath.dotted")

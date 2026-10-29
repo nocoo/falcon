@@ -82,6 +82,9 @@ enum FalconTheme {
         static let sheetWidth: CGFloat = 520
         static let notePopoverWidth: CGFloat = 360
         static let noteEditorHeight: CGFloat = 120
+        static let decisionCardWidth: CGFloat = 300
+        static let decisionCardLabelWidth: CGFloat = 96
+        static let decisionCardListHeight: CGFloat = 160
     }
 
     static let hairline: CGFloat = 0.75

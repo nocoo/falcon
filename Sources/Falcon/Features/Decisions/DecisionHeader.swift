@@ -135,12 +135,28 @@ struct DecisionHeader: View {
                 "Tokens in / out",
                 value: "\(DecisionFormat.tokens(model.resultsVisible ? detail.summary.inputTokens : nil)) / "
                     + "\(DecisionFormat.tokens(model.resultsVisible ? detail.summary.outputTokens : nil))")
-            metric(
-                "Model",
-                value: (model.resultsVisible ? detail.summary.resolvedModel : nil) ?? detail.summary.requestedModel,
-                alignment: .trailing,
-                help: "Requested: \(detail.summary.requestedModel)\n"
-                    + "Connection: \(detail.summary.profileName), revision \(detail.summary.profileRevision)")
+            decisionMetric
+        }
+    }
+
+    private var decisionMetric: some View {
+        let details = DecisionModelDetails(
+            detail: detail, inputsVisible: model.inputsVisible, resultsVisible: model.resultsVisible)
+        let connection = details.connectionName.map { name in
+            details.connectionRevision.map { "\(name) · revision \($0)" } ?? name
+        }
+        let showResolved = model.resultsVisible && details.requestedModel != nil
+        return DecisionHoverCard(accessibilityLabel: "Decision provider and model") {
+            VStack(alignment: .trailing, spacing: FalconTheme.Space.small) {
+                Text("Decision").font(FalconTheme.caption).foregroundStyle(FalconTheme.secondary)
+                Label("Details", systemImage: "info.circle").font(FalconTheme.monoValue).foregroundStyle(
+                    FalconTheme.accent)
+            }.frame(maxWidth: .infinity, alignment: .trailing).contentShape(Rectangle())
+        } content: {
+            DecisionMetadataCard(
+                provider: details.provider, modelLabel: "Requested model", model: details.requestedModel,
+                resolvedModel: details.resolvedModel, showResolved: showResolved, connection: connection,
+                available: details.requestedModel != nil)
         }
     }
 

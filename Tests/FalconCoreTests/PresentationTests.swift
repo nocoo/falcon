@@ -53,6 +53,30 @@ private func sampleRecord() -> RequestSummary {
     #expect(presentation.questions.first?.options.count == 2)
 }
 
+@Test func decisionModelDetailsRespectReplayAndRecordedProvider() {
+    var summary = sampleRecord()
+    summary.upstreamProvider = .raven
+    summary.requestedModel = "requested-synthetic"
+    summary.resolvedModel = "resolved-synthetic"
+    let detail = RequestDetail(summary: summary, effectiveRequest: Data("{}".utf8))
+    let hidden = DecisionModelDetails(detail: detail, inputsVisible: false, resultsVisible: true)
+    #expect(hidden.provider == nil && hidden.requestedModel == nil && hidden.resolvedModel == nil)
+    #expect(hidden.connectionName == nil && hidden.connectionRevision == nil)
+    let input = DecisionModelDetails(detail: detail, inputsVisible: true, resultsVisible: false)
+    #expect(input.provider == .raven && input.requestedModel == "requested-synthetic")
+    #expect(input.resolvedModel == nil && input.connectionName == "Local")
+    let result = DecisionModelDetails(detail: detail, inputsVisible: true, resultsVisible: true)
+    #expect(result.resolvedModel == "resolved-synthetic" && result.connectionRevision == 1)
+    summary.upstreamProvider = nil
+    let historical = DecisionModelDetails(
+        detail: RequestDetail(summary: summary, effectiveRequest: Data("{}".utf8)), inputsVisible: true,
+        resultsVisible: true)
+    #expect(historical.provider == nil)
+    let incomplete = DecisionModelDetails(
+        detail: RequestDetail(summary: summary), inputsVisible: true, resultsVisible: true)
+    #expect(incomplete.requestedModel == nil && incomplete.resolvedModel == nil)
+}
+
 @Test func exportsEscapeSpreadsheetFormulasAndQuotes() {
     var record = sampleRecord()
     record.sourceName = "=test(\"quoted\")"

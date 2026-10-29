@@ -79,8 +79,8 @@ public enum PreviewData {
             let receivedAt = now.addingTimeInterval(-Double(index * 147 + 30))
             var summary = RequestSummary(
                 sourceID: source.id, keyID: source.id, sourceName: source.name, profileID: profileID,
-                profileName: "TypeSafe", transport: index % 3 == 0 ? .mcp : .http, receivedAt: receivedAt,
-                status: index == 5 || index == 17 ? .timedOut : .succeeded)
+                profileName: "TypeSafe", upstreamProvider: .typeSafe, transport: index % 3 == 0 ? .mcp : .http,
+                receivedAt: receivedAt, status: index == 5 || index == 17 ? .timedOut : .succeeded)
             let latency = Double(782 + (index * 47) % 1400)
             summary.timing = RequestTiming(
                 bodyReceivedMS: 2.4, upstreamStartedMS: 8.2,

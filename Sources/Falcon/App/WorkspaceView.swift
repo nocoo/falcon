@@ -180,12 +180,12 @@ struct WorkspaceView: View {
             ).tracking(FalconTheme.titleTracking)
             Text(
                 model.profiles.isEmpty
-                    ? "Connect Jev, give each agent its own key,\nand see every input and decision in one place."
+                    ? "Connect a decision provider, give each agent its own key,\nand review decisions in one place."
                     : "Requests sent through Falcon will appear here.\n"
                         + "Filter by source and time to review the full context."
             ).multilineTextAlignment(.center).lineSpacing(FalconTheme.Space.small).foregroundStyle(
                 FalconTheme.secondary)
-            Button(model.profiles.isEmpty ? "Connect to Jev" : "Manage sources") {
+            Button(model.profiles.isEmpty ? "Add connection" : "Manage sources") {
                 model.page = model.profiles.isEmpty ? .connections : .sources
             }.buttonStyle(FalconButtonStyle(prominent: true)).padding(.top, FalconTheme.Space.tight)
         }.frame(maxWidth: .infinity, maxHeight: .infinity)

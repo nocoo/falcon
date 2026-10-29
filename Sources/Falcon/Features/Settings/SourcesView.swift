@@ -200,7 +200,7 @@ struct SourcesView: View {
     @ViewBuilder private var endpointMethods: some View {
         endpoint("Decisions", "POST /v1/systemone")
         endpoint("Model discovery", "GET /v1/models")
-        endpoint("MCP tool · jev_decide", "POST /mcp")
+        endpoint("Decision tool", "POST /mcp").help("MCP tool name: jev_decide")
     }
 
     private var sdkTemplate: String {

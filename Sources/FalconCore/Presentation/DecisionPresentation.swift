@@ -23,6 +23,23 @@ public struct DecisionQuestion: Identifiable, Sendable, Equatable {
     }
 }
 
+public struct DecisionModelDetails: Sendable, Equatable {
+    public let provider: UpstreamProvider?
+    public let requestedModel: String?
+    public let resolvedModel: String?
+    public let connectionName: String?
+    public let connectionRevision: Int?
+
+    public init(detail: RequestDetail, inputsVisible: Bool, resultsVisible: Bool) {
+        let showInput = inputsVisible && detail.effectiveRequest != nil
+        provider = showInput ? detail.summary.upstreamProvider : nil
+        requestedModel = showInput ? detail.summary.requestedModel : nil
+        resolvedModel = showInput && resultsVisible ? detail.summary.resolvedModel : nil
+        connectionName = showInput ? detail.summary.profileName : nil
+        connectionRevision = showInput ? detail.summary.profileRevision : nil
+    }
+}
+
 public struct DecisionPresentation: Sendable {
     public let state: JSONValue?
     public let define: JSONValue?

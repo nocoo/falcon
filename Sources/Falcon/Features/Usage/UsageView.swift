@@ -192,7 +192,28 @@ struct UsageView: View {
                     Surface(inset: FalconTheme.Space.section) {
                         VStack(alignment: .leading, spacing: FalconTheme.Space.medium) {
                             Text("Models & question types").font(FalconTheme.sectionTitle)
-                            ForEach(usage.models) { item in summaryRow(item.name, "\(item.count) requests") }
+                            HStack {
+                                DecisionHoverCard(accessibilityLabel: "Decision model breakdown") {
+                                    Label("Decision models", systemImage: "cpu").foregroundStyle(FalconTheme.accent)
+                                } content: {
+                                    DecisionCard(title: "Decision models", subtitle: "Providers not grouped") {
+                                        if usage.models.isEmpty {
+                                            Text("No models in this range").font(FalconTheme.detail).foregroundStyle(
+                                                FalconTheme.secondary)
+                                        } else {
+                                            ScrollView {
+                                                LazyVStack(alignment: .leading, spacing: FalconTheme.Space.compact) {
+                                                    ForEach(usage.models) { item in
+                                                        summaryRow(item.name, "\(item.count) requests")
+                                                    }
+                                                }
+                                            }.frame(maxHeight: FalconTheme.Layout.decisionCardListHeight)
+                                        }
+                                    }
+                                }
+                                Spacer()
+                                Text("\(usage.models.count) models").font(FalconTheme.mono)
+                            }
                             Divider()
                             ForEach(usage.questionTypes) { item in
                                 summaryRow(item.name.capitalized, "\(item.count) questions")

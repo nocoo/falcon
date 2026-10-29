@@ -25,6 +25,7 @@
 		66433E11A9B10AD9C5C47F4B /* FalconApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = A5286317EA0C2DF15B1685DE /* FalconApp.swift */; };
 		69AEF4B62167C54FF6277F1E /* SourcesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7DD7255ED63BF9CC6354CA9 /* SourcesView.swift */; };
 		6BEA7C1ADB1601947C021682 /* ConnectionsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 57636B4C16617F1CEF68DAED /* ConnectionsView.swift */; };
+		70052E2115E4A7F15B3FFD2E /* DecisionHoverCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = D8515F7C0D3B878C60741378 /* DecisionHoverCard.swift */; };
 		71D71629245321CB8FACF51B /* Harness-grok@2x.png in Resources */ = {isa = PBXBuildFile; fileRef = 2CAEA8ACEA3A3E84CBB78EE4 /* Harness-grok@2x.png */; };
 		78BB596973D05279AF359CF3 /* Harness-qwen.png in Resources */ = {isa = PBXBuildFile; fileRef = D76070898CB91587E3120801 /* Harness-qwen.png */; };
 		7E21D5777622CC8AD46E7152 /* QuestionCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = B12707A79497822218E6F256 /* QuestionCard.swift */; };
@@ -88,6 +89,7 @@
 		D5196D5DD27FE3F8593D6888 /* DecisionHeader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DecisionHeader.swift; sourceTree = "<group>"; };
 		D620585AB19FB561350F532F /* Harness-codex.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "Harness-codex.png"; sourceTree = "<group>"; };
 		D76070898CB91587E3120801 /* Harness-qwen.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "Harness-qwen.png"; sourceTree = "<group>"; };
+		D8515F7C0D3B878C60741378 /* DecisionHoverCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DecisionHoverCard.swift; sourceTree = "<group>"; };
 		DC205BDBF2A6DE494CF7CC31 /* UsageView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UsageView.swift; sourceTree = "<group>"; };
 		E396D51B1C0196135B0D405F /* Harness-gemini@2x.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "Harness-gemini@2x.png"; sourceTree = "<group>"; };
 		EA5A2BF1E3D2CF4ADAB62AD1 /* DecisionReviewBar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DecisionReviewBar.swift; sourceTree = "<group>"; };
@@ -229,6 +231,7 @@
 		C67B872AF633DEDB61ECA9F5 /* Design */ = {
 			isa = PBXGroup;
 			children = (
+				D8515F7C0D3B878C60741378 /* DecisionHoverCard.swift */,
 				B45FCBEE07A8E6EC091C7457 /* FalconAssets.swift */,
 				283DB285BD3A273FF3B2F6F4 /* FalconComponents.swift */,
 				355A5657689CBD16190B9D48 /* FalconTheme.swift */,
@@ -346,6 +349,7 @@
 				6BEA7C1ADB1601947C021682 /* ConnectionsView.swift in Sources */,
 				F4712270A79C897AAA1E20CA /* DecisionDetailView.swift in Sources */,
 				372F67EE6BB246ABD451D213 /* DecisionHeader.swift in Sources */,
+				70052E2115E4A7F15B3FFD2E /* DecisionHoverCard.swift in Sources */,
 				D6B57CC59A5D67E58F8AC207 /* DecisionReviewBar.swift in Sources */,
 				66433E11A9B10AD9C5C47F4B /* FalconApp.swift in Sources */,
 				BE4A4EEDEDB708D956163B7B /* FalconAssets.swift in Sources */,
