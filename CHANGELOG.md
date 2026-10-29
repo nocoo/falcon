@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.3.0 — Unreleased
+
+- Add Raven as a decision provider, including local loopback connections and native decision response handling.
+- Show provider and model details in Decision hover cards without revealing replay results early.
+- Update relay production verification and pinned CI workflows.
+
 ## v0.2.0 — 2026-10-20
 
 - Add an independent Cloudflare relay service alongside the native Swift app, with fixed upstream routes, Bearer authentication, bounded requests and an anonymous dependency-aware live endpoint.
