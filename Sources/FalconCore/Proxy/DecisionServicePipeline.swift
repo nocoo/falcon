@@ -41,12 +41,12 @@ extension DecisionService {
     }
 
     func hasReadySource() async -> Bool {
-        guard let sources = try? await store.sources(), let profiles = try? await store.profiles(),
-            let keys = try? await store.sourceKeys()
+        guard let activeID = try? await store.activeProfileID(), let sources = try? await store.sources(),
+            let profiles = try? await store.profiles(), let keys = try? await store.sourceKeys()
         else { return false }
         return sources.contains { source in
             source.enabled && !source.archived && keys.contains { $0.sourceID == source.id && $0.revokedAt == nil }
-                && profiles.contains { $0.id == source.profileID && $0.enabled }
+                && source.profileID == activeID && profiles.contains { $0.id == activeID && $0.enabled }
         }
     }
 

@@ -83,13 +83,13 @@ Replay 作为独立查看模式，与 Live 和 Pause service 明确分开。建�
 
 ## Sources 与 Connections
 
-Sources 用紧凑表格：harness 图标、名称、状态、绑定连接、24h 请求/token、最后使用、key 后四位。新增和编辑 sheet 选择连接、输入来源名并选择图标；默认 Unknown，不按来源名称推断。Codex、Grok、Claude Code、Gemini、OpenCode、Hermes、OpenClaw、Qwen 使用 Manifest 资源；Pi 使用原生 π 字形。创建后只出现一次明文 key。复制反馈 1.5 秒，关闭后只显示后四位。示例配置使用环境变量名，不自动改写 agent 的配置文件。
+Sources 用紧凑表格：harness 图标、名称、状态、活动连接、24h 请求/token、最后使用、key 后四位。新增和编辑 sheet 输入来源名并选择图标；默认 Unknown，不按来源名称推断。所有来源共用 Connections 选中的活动连接。Codex、Grok、Claude Code、Gemini、OpenCode、Hermes、OpenClaw、Qwen 使用 Manifest 资源；Pi 使用原生 π 字形。创建后只出现一次明文 key。复制反馈 1.5 秒，关闭后只显示后四位。示例配置使用环境变量名，不自动改写 agent 的配置文件。
 
-编辑弹窗由包含来源快照的单一 presentation item 驱动；首次编辑即填入当前名称、连接、启用状态和图标，显示 Save changes。创建入口使用空来源 item，显示 Create source；编辑不会生成新的来源或 key。
+编辑弹窗由包含来源快照的单一 presentation item 驱动；首次编辑即填入当前名称、启用状态和图标，显示 Save changes。创建入口使用空来源 item，显示 Create source；编辑不会生成新的来源或 key。
 
 轮换 sheet 明确“旧 key 立即失效，新请求需更新配置”；撤销后保留来源历史。归档来源从默认管理列表收起，但历史仍能筛选；同名来源用短 ID 区分。
 
-Connections 列出 profile 名称、目标、状态和来源数；Decision 卡片在悬停或点击时展示 provider 与默认模型，编辑表单仍直接显示实际配置。更换 provider 或目标须重新输入对应 key。用户点击 `Send test decision` 后发送固定合成请求，提示将产生实际 usage，并记录为 Falcon 自身来源。不能以 TCP 可达或 health 正常宣称 key 有效。
+Connections 以两列卡片显示 profile 名称、目标和状态；选中一个活动连接后，所有来源的新请求使用该连接，在途快照不变，客户端传入的模型 ID 不会自动转换。已有配置首次升级后须手动选择连接，未选择时不发送推理。Decision 卡片在悬停或点击时展示 provider 与默认模型，编辑表单仍直接显示实际配置。更换 provider 或目标须重新输入对应 key。只能测试活动连接，用户点击 `Send test decision` 后发送固定合成请求，提示将产生实际 usage，并记录为 Falcon 自身来源。不能以 TCP 可达或 health 正常宣称 key 有效。
 
 设置还包含监听端口、外观（System / Light / Dark）、登录启动、磁盘用量与清空历史。高级技术字段只出现在接入与连接页；日常 review 不展示 transport class、WAL、线程、SDK 内部名。
 

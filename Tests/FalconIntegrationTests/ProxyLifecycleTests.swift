@@ -44,6 +44,7 @@ import Testing
         await fixture.server.shutdown()
         let profile = try await fixture.configuration.saveProfile(
             UpstreamProfile(name: "Stopped", baseURL: target), apiKey: "synthetic-loop")
+        try await fixture.configuration.selectProfile(profile.id)
         let issued = try await fixture.configuration.createSource(name: "Loop", profileID: profile.id)
         let replacement = ProxyServer(
             service: fixture.service, configuration: fixture.configuration, version: "9.8.7", port: fixture.port)

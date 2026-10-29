@@ -92,7 +92,7 @@ body_received_ms 随 received/effective request 的 accepted 事务落盘，后�
 
 索引以 `(received_at, id)`、`(source_id, received_at, id)`、`(status, received_at, id)`、`(profile_id, received_at, id)` 与 question 类型/置信度为起点，根据 query plan 添加必要索引。列表使用游标分页，每页 100；正文按需读，不把全库解码到内存。首版全文关键词搜索在时间和元数据筛选后执行有界、可取消的扫描；不许仅扫描当前页而显示为全库结果。
 
-上游 profile 被归档后禁止新调用，来源必须重新绑定或禁用。修改 profile 不改写历史快照；显示当前名称时保留历史名称入口。profile 和历史记录不保存 key 明文或能还原密钥的历史快照。
+禁用活动上游 profile 后禁止新调用，须启用该连接或选择其他连接。修改或切换 profile 不改写历史和在途快照；显示当前名称时保留历史名称入口。profile 和历史记录不保存 key 明文或能还原密钥的历史快照。
 
 **配置启用事务**：编辑先向凭据 JSON 文件写入新的、版本独立的 credential ID 与 key，再由同一个配置 actor 提交完整 profile 新版本并原子切换 active revision；任一步失败保留旧配置，清理未引用的新条目。接收请求的 actor 在允许配置切换前取得整体执行快照（含对应 secret 的内存引用），因此不会把旧 URL 与新 key 配对。旧凭据条目及已捕获 secret 的引用保留到使用旧版本的在途任务释放，随后仅删除 Falcon 文件中的旧条目；重启按数据库引用清理文件中的孤立 UUID 条目。版本回收不是旧 key 的调用宽限期，新请求只用 active revision。
 

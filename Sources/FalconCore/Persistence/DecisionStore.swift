@@ -33,6 +33,10 @@ private enum StoreSetup {
                     profile_id TEXT PRIMARY KEY, kind TEXT NOT NULL,
                     FOREIGN KEY (profile_id) REFERENCES upstream_profiles(id) ON DELETE CASCADE
                 );
+                CREATE TABLE IF NOT EXISTS active_connection (
+                    singleton INTEGER PRIMARY KEY CHECK (singleton = 1), profile_id TEXT NOT NULL,
+                    FOREIGN KEY (profile_id) REFERENCES upstream_profiles(id)
+                );
                 CREATE TABLE IF NOT EXISTS sources (
                     id TEXT PRIMARY KEY, name TEXT NOT NULL, profile_id TEXT NOT NULL,
                     enabled INTEGER NOT NULL, archived INTEGER NOT NULL, created_at REAL NOT NULL,
@@ -300,6 +304,36 @@ public actor DecisionStore {
                     INSERT INTO upstream_profile_providers (profile_id, kind) VALUES (?, ?)
                     ON CONFLICT(profile_id) DO UPDATE SET kind=excluded.kind
                     """, arguments: [profile.id.uuidString, profile.provider.rawValue])
+            try database.execute(
+                sql: """
+                    INSERT OR IGNORE INTO active_connection (singleton, profile_id)
+                    SELECT 1, id FROM upstream_profiles
+                    WHERE enabled = 1 AND (SELECT COUNT(*) FROM upstream_profiles) = 1
+                        AND NOT EXISTS (SELECT 1 FROM sources)
+                    """)
+        }
+    }
+
+    public func activeProfileID() throws -> UUID? {
+        try db.read { database in
+            try String.fetchOne(database, sql: "SELECT profile_id FROM active_connection WHERE singleton = 1").flatMap(
+                UUID.init(uuidString:))
+        }
+    }
+
+    public func selectProfile(_ id: UUID) throws {
+        try managedWrite(131_072) { database in
+            guard
+                try Bool.fetchOne(
+                    database, sql: "SELECT enabled FROM upstream_profiles WHERE id = ?", arguments: [id.uuidString])
+                    == true
+            else { throw FalconError("profile_missing", "An enabled connection is required.") }
+            try database.execute(
+                sql: """
+                    INSERT INTO active_connection (singleton, profile_id) VALUES (1, ?)
+                    ON CONFLICT(singleton) DO UPDATE SET profile_id = excluded.profile_id
+                    """, arguments: [id.uuidString])
+            try database.execute(sql: "UPDATE sources SET profile_id = ?", arguments: [id.uuidString])
         }
     }
 

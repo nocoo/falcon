@@ -11,6 +11,9 @@ struct SourcesView: View {
     @State private var rotating = false
     @State private var confirming = false
     @State private var showArchived = false
+    private var activeConnectionEnabled: Bool {
+        model.profiles.contains { $0.id == model.activeProfileID && $0.enabled }
+    }
 
     var body: some View {
         ScrollViewReader { scroll in
@@ -22,14 +25,22 @@ struct SourcesView: View {
                         } label: {
                             Label("Add source", systemImage: "plus")
                         }.buttonStyle(FalconButtonStyle(prominent: true)).disabled(
-                            model.profiles.isEmpty || model.isPreview)
+                            !activeConnectionEnabled || model.isPreview)
                     }
                     if model.profiles.isEmpty {
                         Surface {
                             VStack(alignment: .leading, spacing: FalconTheme.Space.regular) {
                                 Text("Add an upstream connection first.").font(FalconTheme.sectionTitle)
-                                Text("Sources can share a connection or use different endpoints and credentials.")
-                                    .foregroundStyle(FalconTheme.secondary)
+                                Text("All sources use the active connection selected in Connections.").foregroundStyle(
+                                    FalconTheme.secondary)
+                                Button("Manage connections") { model.page = .connections }.buttonStyle(
+                                    FalconButtonStyle(prominent: true))
+                            }
+                        }
+                    } else if !activeConnectionEnabled {
+                        Surface {
+                            VStack(alignment: .leading, spacing: FalconTheme.Space.regular) {
+                                Text("Select an enabled connection first.").font(FalconTheme.sectionTitle)
                                 Button("Manage connections") { model.page = .connections }.buttonStyle(
                                     FalconButtonStyle(prominent: true))
                             }
@@ -71,8 +82,8 @@ struct SourcesView: View {
                                     HStack(spacing: FalconTheme.Space.compact) {
                                         Image(systemName: "arrow.up.right")
                                         Text(
-                                            model.profiles.first { $0.id == source.profileID }?.name
-                                                ?? "Missing connection")
+                                            model.profiles.first { $0.id == model.activeProfileID }?.name
+                                                ?? "No active connection")
                                         Text("·").padding(.horizontal, FalconTheme.Space.small)
                                         if let key = model.keys.first(where: {
                                             $0.sourceID == source.id && $0.revokedAt == nil
@@ -271,7 +282,6 @@ private struct SourceEditor: View {
     let model: WorkspaceModel
     let source: AgentSource?
     @State private var name = ""
-    @State private var profileID: UUID?
     @State private var enabled = true
     @State private var icon: HarnessIcon = .unknown
     @State private var saving = false
@@ -289,21 +299,12 @@ private struct SourceEditor: View {
                 VStack(alignment: .leading, spacing: FalconTheme.Space.regular) {
                     Text("Source name").font(FalconTheme.label)
                     TextField("Source name", text: $name)
-                    HStack(spacing: FalconTheme.Space.regular) {
-                        Text("Connection").font(FalconTheme.label)
-                        Picker("Connection", selection: $profileID) {
-                            Text("Select a connection").tag(nil as UUID?)
-                            ForEach(model.profiles.filter(\.enabled)) { profile in
-                                Text(profile.name).tag(Optional(profile.id))
-                            }
-                        }.labelsHidden()
-                    }
                     if source != nil { Toggle("Enabled", isOn: $enabled) }
                 }.textFieldStyle(.roundedBorder)
                 HarnessIconPicker(selection: $icon)
                 Text(
                     "Each source gets its own local key. "
-                        + "Multiple sources can route to the same connection without sharing their identity."
+                        + "All sources use the active connection without sharing their identity."
                 ).font(FalconTheme.detail).foregroundStyle(FalconTheme.secondary).lineSpacing(FalconTheme.Space.small)
                 if let error { Text(error).font(FalconTheme.detail).foregroundStyle(FalconTheme.danger) }
                 HStack {
@@ -312,31 +313,35 @@ private struct SourceEditor: View {
                     Button(saving ? "Saving…" : source == nil ? "Create source" : "Save changes") {
                         Task { await save() }
                     }.buttonStyle(FalconButtonStyle(prominent: true)).keyboardShortcut(.defaultAction).disabled(
-                        saving || name.trimmingCharacters(in: .whitespaces).isEmpty || profileID == nil)
+                        saving || name.trimmingCharacters(in: .whitespaces).isEmpty
+                            || (source == nil
+                                && !model.profiles.contains { $0.id == model.activeProfileID && $0.enabled })
+                    )
                 }
             }.padding(FalconTheme.Space.sheet).frame(width: FalconTheme.Layout.sheetWidth).background(
                 FalconTheme.canvas
             ).foregroundStyle(FalconTheme.ink).onAppear {
                 name = source?.name ?? ""
-                profileID = source?.profileID ?? model.profiles.first?.id
                 enabled = source?.enabled ?? true
                 icon = HarnessIcon(storedID: source?.iconID)
             }
         }
     }
     private func save() async {
-        guard let configuration = model.configuration, let profileID else { return }
+        guard let configuration = model.configuration else { return }
         saving = true
         defer { saving = false }
         do {
             if var source {
                 source.name = name
-                source.profileID = profileID
                 source.enabled = enabled
                 source.iconID = icon.storedID
                 try await configuration.saveSource(source)
                 dismiss()
             } else {
+                guard let profileID = model.activeProfileID else {
+                    throw FalconError("connection_not_selected", "Select an active connection first.")
+                }
                 issued = try await configuration.createSource(name: name, profileID: profileID, iconID: icon.storedID)
             }
             await model.refresh(reset: true)

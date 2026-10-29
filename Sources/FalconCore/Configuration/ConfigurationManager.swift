@@ -40,6 +40,9 @@ public actor ConfigurationManager {
         defer { leave() }
         try? await reconcileCredentialsLocked()
         let (identity, profile) = try await resolve(token: token)
+        guard try await store.activeProfileID() == profile.id else {
+            throw FalconError("connection_not_selected", "Select an active connection in Falcon.", status: 503)
+        }
         guard profile.enabled else {
             throw FalconError("profile_disabled", "Upstream profile is disabled.", status: 503)
         }
@@ -101,9 +104,9 @@ public actor ConfigurationManager {
     public func createSource(name: String, profileID: UUID, iconID: String? = nil) async throws -> IssuedSourceKey {
         await enter()
         defer { leave() }
-        guard try await store.profiles().contains(where: { $0.id == profileID && $0.enabled }) else {
-            throw FalconError("profile_missing", "Enabled upstream profile is required.")
-        }
+        guard try await store.activeProfileID() == profileID,
+            try await store.profiles().contains(where: { $0.id == profileID && $0.enabled })
+        else { throw FalconError("profile_missing", "Enabled upstream profile is required.") }
         let source = AgentSource(name: name, profileID: profileID, iconID: iconID)
         let issued = try Self.generateKey(for: source)
         try await store.createSourceWithKey(source, key: issued.key)
@@ -130,6 +133,8 @@ public actor ConfigurationManager {
     public func saveSource(_ source: AgentSource) async throws {
         await enter()
         defer { leave() }
+        var source = source
+        if let activeID = try await store.activeProfileID() { source.profileID = activeID }
         guard let profile = try await store.profiles().first(where: { $0.id == source.profileID }) else {
             throw FalconError("profile_missing", "Upstream profile is required.")
         }
@@ -137,6 +142,12 @@ public actor ConfigurationManager {
             throw FalconError("profile_disabled", "Enabled upstream profile is required.")
         }
         try await store.saveSource(source)
+    }
+
+    public func selectProfile(_ id: UUID) async throws {
+        await enter()
+        defer { leave() }
+        try await store.selectProfile(id)
     }
 
     public func reconcileCredentials() async throws {

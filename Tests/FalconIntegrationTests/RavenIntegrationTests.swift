@@ -23,6 +23,7 @@ private func ravenSource(_ fixture: ProxyFixture) async throws -> IssuedSourceKe
     var profile = UpstreamProfile(name: "Raven", baseURL: "https://raven.invalid", defaultModel: "microsoft-decision-1")
     profile.provider = .raven
     let saved = try await fixture.configuration.saveProfile(profile, apiKey: "synthetic-raven-key")
+    try await fixture.configuration.selectProfile(saved.id)
     return try await fixture.configuration.createSource(name: "Raven agent", profileID: saved.id)
 }
 

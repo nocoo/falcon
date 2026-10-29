@@ -8,6 +8,9 @@ struct ConnectionsView: View {
     @State private var checking: UpstreamProfile?
     @State private var confirmTest = false
     @State private var isTesting = false
+    @State private var pendingSelection: UpstreamProfile?
+    @State private var confirmSelection = false
+    @State private var isSelecting = false
 
     var body: some View {
         ScrollView {
@@ -17,7 +20,8 @@ struct ConnectionsView: View {
                         editor = ConnectionEditorPresentation(profile: nil)
                     } label: {
                         Label("Add connection", systemImage: "plus")
-                    }.buttonStyle(FalconButtonStyle(prominent: true)).disabled(model.isPreview)
+                    }.buttonStyle(FalconButtonStyle(prominent: true)).disabled(
+                        model.isPreview || isTesting || isSelecting)
                 }
                 if model.profiles.isEmpty {
                     Surface(inset: FalconTheme.Space.page) {
@@ -35,47 +39,72 @@ struct ConnectionsView: View {
                         }.frame(maxWidth: 540, alignment: .leading)
                     }
                 }
-                ForEach(model.profiles) { profile in
-                    Surface(inset: FalconTheme.Space.large) {
-                        HStack(alignment: .top, spacing: FalconTheme.Space.medium) {
-                            Image(systemName: "arrow.up.right.square").font(FalconTheme.symbol).foregroundStyle(
-                                FalconTheme.accent
-                            ).frame(width: FalconTheme.Layout.profileAvatar, height: FalconTheme.Layout.profileAvatar)
-                                .background(
-                                    FalconTheme.accentWash,
-                                    in: RoundedRectangle(cornerRadius: FalconTheme.Radius.control))
-                            VStack(alignment: .leading, spacing: FalconTheme.Space.regular) {
-                                HStack(spacing: FalconTheme.Space.compact) {
-                                    Text(profile.name).font(FalconTheme.sectionTitle)
-                                    Pill(
-                                        text: profile.enabled ? "Enabled" : "Disabled",
-                                        color: profile.enabled ? FalconTheme.success : FalconTheme.tertiary)
-                                }
-                                Text(profile.baseURL).font(FalconTheme.mono).foregroundStyle(FalconTheme.secondary)
-                                    .textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
-                                HStack(spacing: FalconTheme.Space.medium) {
-                                    DecisionHoverCard(accessibilityLabel: "Decision provider and default model") {
-                                        Label("Decision", systemImage: "cpu").foregroundStyle(FalconTheme.accent)
-                                    } content: {
-                                        DecisionMetadataCard(
-                                            provider: profile.provider, modelLabel: "Default model",
-                                            model: profile.defaultModel)
+                if !model.profiles.isEmpty && model.activeProfileID == nil {
+                    Label("Select a connection before sending requests.", systemImage: "exclamationmark.circle")
+                        .foregroundStyle(FalconTheme.warning)
+                }
+                LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: FalconTheme.Space.medium) {
+                    ForEach(model.profiles) { profile in
+                        Surface(inset: FalconTheme.Space.large) {
+                            VStack(alignment: .leading, spacing: FalconTheme.Space.medium) {
+                                HStack(alignment: .top, spacing: FalconTheme.Space.medium) {
+                                    Image(systemName: "arrow.up.right.square").font(FalconTheme.symbol).foregroundStyle(
+                                        FalconTheme.accent
+                                    ).frame(
+                                        width: FalconTheme.Layout.profileAvatar,
+                                        height: FalconTheme.Layout.profileAvatar
+                                    ).background(
+                                        FalconTheme.accentWash,
+                                        in: RoundedRectangle(cornerRadius: FalconTheme.Radius.control))
+                                    VStack(alignment: .leading, spacing: FalconTheme.Space.regular) {
+                                        HStack(spacing: FalconTheme.Space.compact) {
+                                            Text(profile.name).font(FalconTheme.sectionTitle)
+                                            Pill(
+                                                text: profile.enabled ? "Enabled" : "Disabled",
+                                                color: profile.enabled ? FalconTheme.success : FalconTheme.tertiary)
+                                            if model.activeProfileID == profile.id {
+                                                Pill(
+                                                    text: "Active", color: FalconTheme.accent,
+                                                    symbol: "checkmark.circle.fill")
+                                            }
+                                        }
+                                        Text(profile.baseURL).font(FalconTheme.mono).foregroundStyle(
+                                            FalconTheme.secondary
+                                        ).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
+                                        HStack(spacing: FalconTheme.Space.medium) {
+                                            DecisionHoverCard(accessibilityLabel: "Provider and default model") {
+                                                Label("Decision", systemImage: "cpu").foregroundStyle(
+                                                    FalconTheme.accent)
+                                            } content: {
+                                                DecisionMetadataCard(
+                                                    provider: profile.provider, modelLabel: "Default model",
+                                                    model: profile.defaultModel)
+                                            }
+                                            Text("Revision \(profile.revision)")
+                                        }.font(FalconTheme.footnote).foregroundStyle(FalconTheme.tertiary)
                                     }
-                                    Label(
-                                        "\(model.sources.filter { $0.profileID == profile.id && !$0.archived }.count) sources",
-                                        systemImage: "point.3.connected.trianglepath.dotted")
-                                    Text("Revision \(profile.revision)")
-                                }.font(FalconTheme.footnote).foregroundStyle(FalconTheme.tertiary)
+                                    Spacer()
+                                }
+                                HStack {
+                                    Button(model.activeProfileID == profile.id ? "Selected" : "Use connection") {
+                                        pendingSelection = profile
+                                        confirmSelection = true
+                                    }.buttonStyle(FalconButtonStyle(selected: model.activeProfileID == profile.id))
+                                        .disabled(
+                                            model.isPreview || !profile.enabled || model.activeProfileID == profile.id
+                                                || isTesting || isSelecting)
+                                    Spacer()
+                                    Button("Test…") {
+                                        checking = profile
+                                        confirmTest = true
+                                    }.buttonStyle(FalconButtonStyle()).disabled(
+                                        model.isPreview || !profile.enabled || model.activeProfileID != profile.id
+                                            || isTesting || isSelecting || service == nil)
+                                    Button("Edit") { editor = ConnectionEditorPresentation(profile: profile) }
+                                        .buttonStyle(FalconButtonStyle()).disabled(
+                                            model.isPreview || isTesting || isSelecting)
+                                }
                             }
-                            Spacer()
-                            Button("Test…") {
-                                checking = profile
-                                confirmTest = true
-                            }.buttonStyle(FalconButtonStyle()).disabled(
-                                model.isPreview || !profile.enabled || isTesting || service == nil)
-                            Button("Edit") { editor = ConnectionEditorPresentation(profile: profile) }.buttonStyle(
-                                FalconButtonStyle()
-                            ).disabled(model.isPreview)
                         }
                     }
                 }
@@ -83,8 +112,7 @@ struct ConnectionsView: View {
                     "Credentials stay in ~/.config/falcon/credentials.json, accessible only to your macOS user.",
                     systemImage: "lock.shield"
                 ).font(FalconTheme.detail).foregroundStyle(FalconTheme.secondary)
-            }.padding(FalconTheme.Space.page).frame(maxWidth: FalconTheme.Layout.managementWidth, alignment: .leading)
-                .frame(maxWidth: .infinity, alignment: .topLeading)
+            }.padding(FalconTheme.Space.page).frame(maxWidth: .infinity, alignment: .topLeading)
         }.sheet(item: $editor) { ConnectionEditor(model: model, profile: $0.profile) }.confirmationDialog(
             "Send a test decision?", isPresented: $confirmTest, titleVisibility: .visible
         ) {
@@ -100,12 +128,28 @@ struct ConnectionsView: View {
             Text(
                 "Falcon sends one fixed synthetic input to \(checking?.name ?? "this connection"). This uses your upstream account and may incur usage. The complete result is recorded in Decisions."
             )
+        }.confirmationDialog("Switch connection?", isPresented: $confirmSelection, titleVisibility: .visible) {
+            Button("Switch connection") { Task { await selectConnection() } }
+        } message: {
+            Text(
+                "New requests from every source will use \(pendingSelection?.name ?? "this connection"). In-flight requests keep their original connection. Model IDs are not changed."
+            )
         }.onAppear {
             if model.isPreview, CommandLine.arguments.contains("--connection-editor") {
                 editor = ConnectionEditorPresentation(
                     profile: CommandLine.arguments.contains("--edit-connection") ? model.profiles.first : nil)
             }
         }
+    }
+
+    private func selectConnection() async {
+        guard let pendingSelection, let configuration = model.configuration else { return }
+        isSelecting = true
+        defer { isSelecting = false }
+        do {
+            try await configuration.selectProfile(pendingSelection.id)
+            await model.refresh()
+        } catch { model.errorMessage = error.localizedDescription }
     }
 }
 

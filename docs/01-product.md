@@ -42,7 +42,7 @@ Falcon 不承担模型推理，也不替 Agent 执行动作。Jev 的准确性�
 
 | 能力 | 首版定义 |
 | --- | --- |
-| 上游配置 | 多个命名 profile，各保存一组 base URL、key 和默认 model；每个来源明确绑定一个 profile；不做负载均衡或自动切换 |
+| 上游配置 | 多个命名 profile，各保存一组 base URL、key 和默认 model；所有来源的新请求使用活动 profile；不做负载均衡或自动切换 |
 | 本机接入 | `POST /v1/systemone` 与 `POST /mcp`，共用认证和 DecisionService |
 | 来源管理 | 新建、重命名、选择 harness 图标、禁用、轮换 key、归档；图标默认未知，聚合按稳定 source ID，不信任自报 agent 名称 |
 | 决策记录 | 一个 HTTP 推理调用是一条 request，里面可有多题；保存输入与响应、状态、时间、用量、配置版本 |

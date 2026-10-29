@@ -32,7 +32,7 @@ Workers 的区域 Placement Hints 不是固定国家或 IP 出口保证。普通
 
 ## 连接与错误语义
 
-Connections 中的 Direct / Falcon relay 是已有连接模型的预设，不是另一个配置系统。切换预设会清空输入中的凭据；改变已保存连接的目标必须提供新凭据。现有来源继续绑定 connection ID，不需要更换 Agent 的本地 key。
+Connections 中的 Direct / Falcon relay 是已有连接模型的预设，不是另一个配置系统。切换预设会清空输入中的凭据；改变已保存连接的目标必须提供新凭据。所有来源的新请求使用活动连接；切换活动连接不需要更换 Agent 的本地 key。
 
 官方响应保留原始字节与允许的诊断头。Worker 自身错误例如：
 

@@ -4,9 +4,9 @@ extension WorkspaceModel {
     public func testConnection(profileID: UUID, service: DecisionService) async {
         guard !isPreview, let configuration else { return }
         do {
-            guard let profile = try await store.profiles().first(where: { $0.id == profileID }) else {
-                throw FalconError("profile_missing", "The connection is no longer available.")
-            }
+            guard try await store.activeProfileID() == profileID,
+                let profile = try await store.profiles().first(where: { $0.id == profileID && $0.enabled })
+            else { throw FalconError("profile_missing", "The connection is no longer available.") }
             let issued = try await configuration.createSource(name: "Falcon connection check", profileID: profileID)
             let question: JSONValue = .object([
                 "type": .string("choice"), "instructions": .string("Classify this fixed input."),

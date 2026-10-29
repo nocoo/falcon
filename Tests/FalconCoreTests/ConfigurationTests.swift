@@ -1,7 +1,65 @@
 import Foundation
+import GRDB
 import Testing
 
 @testable import FalconCore
+
+@Test func existingSourcesRequireExplicitConnectionSelection() async throws {
+    let marker = UUID()
+    let directory = FileManager.default.temporaryDirectory.appendingPathComponent("FalconUnselectedTests-\(marker)")
+    let path = directory.appendingPathComponent("store.sqlite").path
+    let store = try DecisionStore(path: path, testRunID: marker)
+    let manager = ConfigurationManager(store: store, vault: .memory())
+    let profile = try await manager.saveProfile(UpstreamProfile(name: "Existing"), apiKey: "synthetic")
+    let source = try await manager.createSource(name: "Existing agent", profileID: profile.id)
+    guard try await store.testMarkerMatches(marker) else { throw FalconError("test_marker", "Invalid fixture.") }
+    let database = try DatabaseQueue(path: path)
+    try await database.write { db in try db.execute(sql: "DELETE FROM active_connection") }
+    try database.close()
+    #expect(try await manager.authenticate(token: source.token).source.id == source.source.id)
+    let failure = FalconError("connection_not_selected", "Select an active connection in Falcon.", status: 503)
+    await #expect(throws: failure) { try await manager.acquire(token: source.token) }
+    try await manager.selectProfile(profile.id)
+    let snapshot = try await manager.acquire(token: source.token)
+    #expect(snapshot.profile.id == profile.id)
+    await manager.release(snapshot)
+    try await store.close()
+    try FileManager.default.removeItem(at: directory)
+}
+
+@Test func activeConnectionSwitchUpdatesAllSourcesAndKeepsInflightSnapshot() async throws {
+    let marker = UUID()
+    let directory = FileManager.default.temporaryDirectory.appendingPathComponent("FalconSelectionTests-\(marker)")
+    let path = directory.appendingPathComponent("store.sqlite").path
+    let store = try DecisionStore(path: path, testRunID: marker)
+    let vault = CredentialVault.memory()
+    let manager = ConfigurationManager(store: store, vault: vault)
+    let first = try await manager.saveProfile(UpstreamProfile(name: "First"), apiKey: "synthetic-first")
+    let source1 = try await manager.createSource(name: "One", profileID: first.id)
+    let source2 = try await manager.createSource(name: "Two", profileID: first.id)
+    let inFlight = try await manager.acquire(token: source1.token)
+    let second = try await manager.saveProfile(
+        UpstreamProfile(name: "Second", provider: .raven, baseURL: "http://127.0.0.1:7024"), apiKey: "synthetic-second")
+    try await manager.selectProfile(second.id)
+    #expect(try await store.activeProfileID() == second.id)
+    #expect(try await store.sources().allSatisfy { $0.profileID == second.id })
+    for token in [source1.token, source2.token] {
+        let snapshot = try await manager.acquire(token: token)
+        #expect(snapshot.profile.id == second.id && snapshot.credential == "synthetic-second")
+        await manager.release(snapshot)
+    }
+    #expect(inFlight.profile.id == first.id && inFlight.credential == "synthetic-first")
+    await #expect(throws: FalconError.self) { try await manager.selectProfile(UUID()) }
+    #expect(try await store.activeProfileID() == second.id)
+    await manager.release(inFlight)
+    try await store.close()
+    let reopened = try DecisionStore(path: path, testRunID: marker)
+    #expect(try await reopened.activeProfileID() == second.id)
+    #expect(try await reopened.sources().allSatisfy { $0.profileID == second.id })
+    guard try await reopened.testMarkerMatches(marker) else { throw FalconError("test_marker", "Invalid fixture.") }
+    try await reopened.close()
+    try FileManager.default.removeItem(at: directory)
+}
 
 @Test func configurationRotatesKeysAndKeepsInflightProfileVersion() async throws {
     let directory = FileManager.default.temporaryDirectory.appendingPathComponent(
@@ -141,12 +199,14 @@ func configurationProviderChangesRequireNewCredentialsAndPreserveSnapshots(provi
     source.enabled = true
     await #expect(throws: (any Error).self) { try await manager.saveSource(source) }
     let liveProfile = try await manager.saveProfile(UpstreamProfile(name: "Other"), apiKey: "synthetic-other")
+    try await manager.selectProfile(liveProfile.id)
     source.profileID = liveProfile.id
     try await manager.saveSource(source)
     source.profileID = disabledProfile.id
-    await #expect(throws: (any Error).self) { try await manager.saveSource(source) }
+    try await manager.saveSource(source)
     source.profileID = UUID()
-    await #expect(throws: (any Error).self) { try await manager.saveSource(source) }
+    try await manager.saveSource(source)
+    #expect(try await store.sources().first?.profileID == liveProfile.id)
     guard try await store.testMarkerMatches(marker) else {
         throw FalconError("test_marker_mismatch", "Test cleanup refused.")
     }

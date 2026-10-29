@@ -39,14 +39,14 @@ Raven 的 `GET /v1/models` 原样返回 OpenAI 风格 `data`，而不是 TypeSaf
 | Endpoint | 行为 |
 | --- | --- |
 | `GET /health` | 已认证后返回服务状态、产品版本 `version` 和协议版本 `api_version`；不返回来源列表、凭据、历史正文；ready 200，否则 503 |
-| `POST /v1/systemone` | 按来源绑定的 provider 接受原生请求；保留有效上游响应 JSON，不注入额外根字段；`X-Falcon-Request-ID` 关联观察记录 |
-| `GET /v1/models` | 按来源绑定的 profile 取上游目录；保留原状态和 body：TypeSafe 是 `models`，Raven 是 `data`；不产生决策记录、token 或推理延迟统计 |
+| `POST /v1/systemone` | 按活动连接的 provider 接受原生请求；保留有效上游响应 JSON，不注入额外根字段；`X-Falcon-Request-ID` 关联观察记录 |
+| `GET /v1/models` | 使用活动连接取上游目录；保留原状态和 body：TypeSafe 是 `models`，Raven 是 `data`；不产生决策记录、token 或推理延迟统计 |
 | `POST /mcp` | MCP Streamable HTTP，见后文 |
 | `GET /mcp`、`DELETE /mcp` | 已认证后 405，`Allow: POST`；首版无 SSE 与 session 删除 |
 
 未知路径 404，已知路径不支持的方法 405；Origin/Host 校验及认证在路由之前。无 CORS，OPTIONS 不开放浏览器跨域。TypeSafe 连接覆盖当前 TypeSafe OpenAPI 的推理与模型发现两个资源；官方 SDK 只需替换 API root 与 key，业务调用保持不变。Bearer scheme 不区分大小写；缺失、错误、撤销的本地 key 返回 401 与 `WWW-Authenticate: Bearer`。
 
-HTTP 请求的 `model` 必填；官方 SDK会带默认 model。MCP 可省略 model，使用来源绑定 profile 的默认值，再构造完整上游请求。UI 同时保存收到的输入和实际送出的有效请求；不得将本地 metadata 夹入 state。
+HTTP 请求的 `model` 必填；官方 SDK会带默认 model。MCP 可省略 model，使用活动连接的默认值，再构造完整上游请求。切换连接不改写客户端提供的 model；所有来源的新请求统一使用所选连接，在途快照保持不变。UI 同时保存收到的输入和实际送出的有效请求；不得将本地 metadata 夹入 state。
 
 可选 `X-Falcon-Agent`、`X-Falcon-Project`、`X-Falcon-Run-ID` 仅用于显示与关联，全部视为不可信字符串，计入 4 KiB metadata 上限。不自动读取进程、工作目录、git 仓库或其他本机信息。无论 metadata 自称谁，账目归属只取 key 的 source ID。
 

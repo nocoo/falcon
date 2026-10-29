@@ -59,13 +59,16 @@ import Testing
     }
 }
 
-@Test func typeSafeModelsUseEachSourcesCurrentConnection() async throws {
+@Test func typeSafeModelsUseTheActiveConnectionForEverySource() async throws {
     try await withFixture { fixture in
         let profile = try await fixture.configuration.saveProfile(
             UpstreamProfile(name: "Other", baseURL: "https://other.invalid/api"), apiKey: "synthetic-other-key")
+        try await fixture.configuration.selectProfile(profile.id)
         let issued = try await fixture.configuration.createSource(name: "Other", profileID: profile.id)
         let reply = try await send(fixture, path: "v1/models", method: "GET", token: issued.token)
         #expect(reply.status == 200)
+        let firstSource = try await send(fixture, path: "v1/models", method: "GET", token: fixture.token)
+        #expect(firstSource.status == 200)
         let request = try #require(await fixture.calls.requests.first)
         #expect(request.url?.absoluteString == "https://other.invalid/api/v1/models")
         #expect(request.value(forHTTPHeaderField: "Authorization") == "Bearer synthetic-other-key")
@@ -74,7 +77,29 @@ import Testing
         _ = try await fixture.configuration.saveProfile(disabled, apiKey: nil)
         let unavailable = try await send(fixture, path: "v1/models", method: "GET", token: issued.token)
         #expect(unavailable.status == 503)
-        #expect(await fixture.calls.count == 1)
+        #expect(await fixture.calls.count == 2)
+    }
+}
+
+@Test func activeConnectionSwitchRoutesNewRequestsWithoutRewritingModels() async throws {
+    try await withFixture { fixture in
+        let secondSource = try await fixture.configuration.createSource(name: "Second", profileID: fixture.profileID)
+        let raven = try await fixture.configuration.saveProfile(
+            UpstreamProfile(name: "Raven", provider: .raven, baseURL: "https://raven.invalid"),
+            apiKey: "synthetic-raven")
+        try await fixture.configuration.selectProfile(raven.id)
+        let body = Data(#"{"model":"client-model","state":"synthetic","questions":{"n":{"type":"noul"}}}"#.utf8)
+        for token in [fixture.token, secondSource.token] {
+            let reply = try await send(fixture, path: "v1/systemone", body: body, token: token)
+            #expect(reply.status == 200)
+        }
+        let requests = await fixture.calls.requests
+        #expect(requests.count == 2)
+        for request in requests {
+            #expect(request.url?.absoluteString == "https://raven.invalid/v1/systemone")
+            #expect(request.value(forHTTPHeaderField: "Authorization") == "Bearer synthetic-raven")
+            #expect(request.httpBody == body)
+        }
     }
 }
 

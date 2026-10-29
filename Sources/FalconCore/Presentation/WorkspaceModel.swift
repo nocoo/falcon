@@ -40,6 +40,7 @@ public enum WorkspacePage: String, CaseIterable, Sendable {
     public private(set) var detail: RequestDetail?
     public private(set) var presentation: DecisionPresentation?
     public private(set) var profiles: [UpstreamProfile] = []
+    public private(set) var activeProfileID: UUID?
     public private(set) var sources: [AgentSource] = []
     public private(set) var keys: [SourceKey] = []
     public private(set) var usage = UsageSnapshot()
@@ -115,6 +116,7 @@ public enum WorkspacePage: String, CaseIterable, Sendable {
                     previews[$0.id]?.status != $0.status || previews[$0.id]?.starredAt != $0.starredAt
                 }.map(\.id))
             let currentProfiles = try await store.profiles()
+            let currentActiveProfileID = try await store.activeProfileID()
             let currentSources = try await store.sources()
             let currentKeys = try await store.sourceKeys()
             let bytes = try await store.storageBytes()
@@ -124,6 +126,7 @@ public enum WorkspacePage: String, CaseIterable, Sendable {
             let snapshot = page == .usage || page == .sources || reset ? try await store.usage(filter: usageQuery) : nil
             guard revision == refreshRevision, query == filter, isActive else { return }
             profiles = currentProfiles
+            activeProfileID = currentActiveProfileID
             sources = currentSources
             keys = currentKeys
             storageBytes = bytes
