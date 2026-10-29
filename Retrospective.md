@@ -294,3 +294,12 @@ required packages. The hook correctly blocked the commit. An isolated, verified
 Bun 1.4.3 and a temporary allowed mirror populated an isolated cache; the
 unchanged hook then passed. Check the pinned runtime and offline cache before
 committing, and do not bypass the Worker gate for native-only changes.
+
+## 2026-10-29: Separate inference evidence from wrapper exit status
+
+A Raven live test received HTTP 200 and a complete decision response, but its
+zsh wrapper assigned to the read-only `status` variable and exited nonzero
+after the request. The model was not called again. Avoid shell special variable
+names, and inspect the HTTP result before deciding whether a failed wrapper
+means an inference needs attention; an uncertain wrapper exit is not a reason
+to repeat a potentially billable request.
