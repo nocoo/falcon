@@ -5,8 +5,8 @@ import { convertV4MiniflareOptions, Miniflare } from "miniflare";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, "..");
-const bundlePath = join(root, ".cloudflare/output/v0/workers/default/bundle/index.js");
-const workerConfigPath = join(root, ".cloudflare/output/v0/workers/default/worker.config.json");
+const bundlePath = join(root, ".cloudflare/output/v1/workers/default/bundle/index.js");
+const workerConfigPath = join(root, ".cloudflare/output/v1/workers/default/worker.config.json");
 const UPSTREAM_ORIGIN = "https://api.typesafe.ai";
 const LOOPBACK = "127.0.0.1";
 

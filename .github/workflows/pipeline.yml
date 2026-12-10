@@ -38,7 +38,7 @@ jobs:
       artifact-name: b1-relay-build
       artifact-path: services/relay/.cloudflare/output
       deploy-cli: cf
-      cf-version: "1.0.0-beta.13"
+      cf-version: "1.0.0"
       environment: production
       concurrency-group: deploy-falcon-production
       timeout-minutes: 20

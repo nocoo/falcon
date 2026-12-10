@@ -12,7 +12,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-BASE_CI_SHA = "9933a7461a312cfaac526ccc5907357a7e3f669a"
+BASE_CI_SHA = "88a1b548af2b2243e4e5a6b0e9f083868a2f746f"
 BASE_CI_PIN = f"nocoo/base-ci/.github/workflows/{{name}}.yml@{BASE_CI_SHA}"
 
 
@@ -181,7 +181,7 @@ class WorkflowContractTests(unittest.TestCase):
         self.assertNotIn("workflow_run:", text)
         self.assertIn(BASE_CI_PIN.format(name="deploy-worker"), text)
         self.assertRegex(text, r"deploy-cli:\s*cf")
-        self.assertRegex(text, r"cf-version:\s*['\"]?1\.0\.0-beta\.13['\"]?")
+        self.assertRegex(text, r"cf-version:\s*['\"]?1\.0\.0['\"]?")
         self.assertRegex(text, r"runtime-version:\s*['\"]1\.4\.3['\"]")
         self.assertRegex(text, r"node-version:\s*['\"]26\.12\.1['\"]")
         self.assertRegex(text, r"working-directory:\s*services/relay")
