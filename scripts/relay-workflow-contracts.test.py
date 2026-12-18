@@ -12,7 +12,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-BASE_CI_SHA = "88a1b548af2b2243e4e5a6b0e9f083868a2f746f"
+BASE_CI_SHA = "a8a318475855b73cf5bdb642ddacb6d5dad5670c"
 BASE_CI_PIN = f"nocoo/base-ci/.github/workflows/{{name}}.yml@{BASE_CI_SHA}"
 
 
@@ -62,7 +62,7 @@ class WorkflowContractTests(unittest.TestCase):
         text = read(".github/workflows/quality-slots.yml")
         self.assertRegex(text, r"working-directory:\s*services/relay")
         self.assertRegex(text, r"BUN_VERSION:\s*['\"]1\.4\.3['\"]")
-        self.assertRegex(text, r"NODE_VERSION:\s*['\"]26\.12\.1['\"]")
+        self.assertRegex(text, r"NODE_VERSION:\s*['\"]26\.15\.1['\"]")
         self.assertRegex(text, r"services/relay/bun\.lock")
         self.assertIn("bun run typecheck", text)
         self.assertIn("bun run lint", text)
@@ -183,7 +183,7 @@ class WorkflowContractTests(unittest.TestCase):
         self.assertRegex(text, r"deploy-cli:\s*cf")
         self.assertRegex(text, r"cf-version:\s*['\"]?1\.0\.0['\"]?")
         self.assertRegex(text, r"runtime-version:\s*['\"]1\.4\.3['\"]")
-        self.assertRegex(text, r"node-version:\s*['\"]26\.12\.1['\"]")
+        self.assertRegex(text, r"node-version:\s*['\"]26\.15\.1['\"]")
         self.assertRegex(text, r"working-directory:\s*services/relay")
         self.assertRegex(text, r"artifact-name:\s*b1-relay-build")
         self.assertRegex(text, r"artifact-path:\s*services/relay/\.cloudflare/output")
