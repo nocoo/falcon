@@ -195,6 +195,7 @@ class CheckIndexTests(unittest.TestCase):
                     "name": "falcon-relay",
                     "scripts": {
                         "typecheck": "true",
+                        "format": "true",
                         "lint": "true",
                         "test:coverage": "true",
                     },
@@ -250,7 +251,7 @@ class CheckIndexTests(unittest.TestCase):
                   run)
                     shift
                     case "${{1:-}}" in
-                      typecheck|lint)
+                      typecheck|format|lint)
                         test -n "${{GIT_SHA:-}}"
                         case "$HOME" in
                           */relay-index-*/home) ;;
@@ -334,7 +335,7 @@ class CheckIndexTests(unittest.TestCase):
                   run)
                     shift
                     case "${{1:-}}" in
-                      typecheck|lint) exit 0 ;;
+                      typecheck|format|lint) exit 0 ;;
                       test:coverage)
                         mkdir -p coverage
                         printf '%s\\n' '{coverage_json()}' > coverage/coverage-summary.json
@@ -382,7 +383,7 @@ class CheckIndexTests(unittest.TestCase):
                   run)
                     shift
                     case "${{1:-}}" in
-                      typecheck|lint) exit 0 ;;
+                      typecheck|format|lint) exit 0 ;;
                       test:coverage)
                         mkdir -p coverage
                         printf '%s\\n' '{coverage_json()}' > coverage/coverage-summary.json
@@ -453,7 +454,7 @@ class CheckIndexTests(unittest.TestCase):
                   run)
                     shift
                     case "${{1:-}}" in
-                      typecheck|lint)
+                      typecheck|format|lint)
                         test -f node_modules/INSTALLED_IN_SNAPSHOT
                         exit 0
                         ;;
@@ -510,7 +511,7 @@ class CheckIndexTests(unittest.TestCase):
                         fi
                         exit 0
                         ;;
-                      lint) exit 0 ;;
+                      format|lint) exit 0 ;;
                       test:coverage)
                         mkdir -p coverage
                         printf '%s\\n' '{coverage_json()}' > coverage/coverage-summary.json
@@ -558,7 +559,7 @@ class CheckIndexTests(unittest.TestCase):
                   run)
                     shift
                     case "${{1:-}}" in
-                      typecheck|lint) exit 0 ;;
+                      typecheck|format|lint) exit 0 ;;
                       test:coverage)
                         mkdir -p coverage
                         printf '%s\\n' '{coverage_json(pct=75.0)}' > coverage/coverage-summary.json
@@ -592,7 +593,7 @@ class CheckIndexTests(unittest.TestCase):
                   run)
                     shift
                     case "${1:-}" in
-                      typecheck|lint) exit 0 ;;
+                      typecheck|format|lint) exit 0 ;;
                       test:coverage)
                         mkdir -p coverage
                         echo ok
@@ -625,7 +626,7 @@ class CheckIndexTests(unittest.TestCase):
                   run)
                     shift
                     case "${{1:-}}" in
-                      typecheck|lint) exit 0 ;;
+                      typecheck|format|lint) exit 0 ;;
                       test:coverage)
                         mkdir -p coverage
                         printf '%s\\n' '{coverage_json(pct=100.0, total=0)}' > coverage/coverage-summary.json
@@ -657,7 +658,7 @@ class CheckIndexTests(unittest.TestCase):
                   run)
                     shift
                     case "${1:-}" in
-                      typecheck) exit 0 ;;
+                      typecheck|format) exit 0 ;;
                       lint)
                         echo 'warning: example' >&2
                         exit 1
@@ -843,7 +844,7 @@ class CheckIndexTests(unittest.TestCase):
 
 class StagedGateLauncherTests(unittest.TestCase):
     def test_pre_commit_runs_staged_gate_not_worktree(self) -> None:
-        text = (ROOT / ".husky" / "pre-commit").read_text(encoding="utf-8")
+        text = (ROOT / ".githooks" / "pre-commit").read_text(encoding="utf-8")
         self.assertIn(":scripts/relay-check-index.py", text)
         self.assertIn("check_output", text)
         self.assertIn("compile(", text)

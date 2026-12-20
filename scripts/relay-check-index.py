@@ -288,7 +288,7 @@ def main() -> int:
             raise GateError(f"index snapshot missing {SERVICE}")
         env = snapshot_env(scratch, git_sha, registry)
         offline_install(service, env, cache, deadline)
-        for command in ("typecheck", "lint", "test:coverage"):
+        for command in ("typecheck", "format", "lint", "test:coverage"):
             run(["bun", "run", command], service, env, deadline)
         assert_coverage(service)
         print("relay-check-index: services/relay index snapshot ok", flush=True)

@@ -37,10 +37,10 @@ type ReadyEnv = {
 function ready(env: Env): env is ReadyEnv {
   return Boolean(
     env.RELAY_TOKEN?.trim() &&
-      env.TYPESAFE_API_KEY?.trim() &&
-      env.VERSION?.trim() &&
-      env.GIT_SHA?.trim() &&
-      env.RATE_LIMIT,
+    env.TYPESAFE_API_KEY?.trim() &&
+    env.VERSION?.trim() &&
+    env.GIT_SHA?.trim() &&
+    env.RATE_LIMIT,
   );
 }
 
@@ -101,8 +101,7 @@ function extractBearer(header: string | null): string | undefined {
 }
 
 type ReadResult =
-  | { ok: true; bytes: Uint8Array }
-  | { ok: false; reason: "limit" | "abort" | "error" };
+  { ok: true; bytes: Uint8Array } | { ok: false; reason: "limit" | "abort" | "error" };
 
 async function cancelBounded(reader: ReadableStreamDefaultReader<Uint8Array>): Promise<void> {
   await Promise.race([

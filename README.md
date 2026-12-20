@@ -84,7 +84,7 @@ MCP 客户端配置示例：
 ## 开发
 
 - **原生 Swift**：需要 macOS 15+、Xcode（当前验证环境为 Xcode 27 / Swift 6.4，[`project.yml`](project.yml) 指定 `SWIFT_VERSION: "6.0"`）与 XcodeGen。版本号唯一维护源为 [`project.yml`](project.yml) 的 `MARKETING_VERSION`（`0.2.0`）；界面显示 `vX.Y.Z`，`/health` 与 MCP `serverInfo.version` 返回 `X.Y.Z`。
-- **Relay Worker**：位于 [`services/relay/`](services/relay/)，需要 Bun 1.4.3 与 Node（`^22.18.0 || ^24.0.0 || >=26.0.0`）。
+- **Relay Worker**：位于 [`services/relay/`](services/relay/)，需要 Bun 1.5.0 与 Node（`^22.18.0 || ^24.0.0 || >=26.0.0`）。
 
 ```sh
 # 原生应用构建
@@ -99,7 +99,7 @@ bun run build
 bun run dev
 ```
 
-在 `services/relay` 下执行 `bun install --frozen-lockfile` 会通过 `prepare` 安装 Husky 钩子（也可运行 `scripts/relay-bootstrap-hooks.sh`），在提交时对暂存区快照离线执行 Worker `typecheck`、`lint` 与 `test:coverage`。若使用临时镜像，请保持同一 `BUN_CONFIG_REGISTRY` 环境变量运行 bootstrap（仅写入仓库 Git 配置 `falcon.relayRegistry`，不修改全局配置或 lockfile）。本地模拟环境使用合成 token `harness-relay-token` 与模拟上游，不得用于生产。
+运行 `scripts/relay-bootstrap-hooks.sh` 启用原生 `.githooks/pre-commit` 钩子（配置 `core.hooksPath=.githooks`），在提交时对暂存区快照离线执行 Worker `typecheck`、`format`、`lint` 与 `test:coverage`。若使用临时镜像，请保持同一 `BUN_CONFIG_REGISTRY` 环境变量运行 bootstrap（仅写入仓库 Git 配置 `falcon.relayRegistry`，不修改全局配置或 lockfile）。本地模拟环境使用合成 token `harness-relay-token` 与模拟上游，不得用于生产。
 
 ## 测试
 
@@ -118,15 +118,14 @@ Relay Worker 与脚本契约检查：
 
 ```sh
 cd services/relay
-bun run typecheck
-bun run lint
+bun run check
 bun run test:coverage
 bun run test:http
 ```
 
 ```sh
 # 根目录脚本契约测试
-bash -n scripts/relay-bootstrap-hooks.sh .husky/pre-commit && for t in scripts/relay-*.test.py; do python3 "$t"; done
+bash -n scripts/relay-bootstrap-hooks.sh .githooks/pre-commit && for t in scripts/relay-*.test.py; do python3 "$t"; done
 ```
 
 Worker 满足四项 95% 覆盖率门槛与 CI 门禁；原生 Swift 95% 覆盖率门槛与自动提交门禁仍在规划中，生产 Jev、完整无障碍矩阵与大数据性能存在验证边界，详见 [交付与验证](docs/05-delivery.md)。
@@ -138,7 +137,7 @@ Worker 满足四项 95% 覆盖率门槛与 CI 门禁；原生 Swift 95% 覆盖�
 | 原生应用 | Swift 6、SwiftUI、AppKit、Swift Charts | macOS 15+ 桌面界面、菜单栏驻留与统计图表 |
 | 本地服务与存储 | Hummingbird 2.27.0、MCP Swift SDK 0.12.1、GRDB.swift 7.11.1 | HTTP / MCP 代理、SQLite 持久化与留存清理 |
 | 工程构建 | SwiftPM、XcodeGen（[`project.yml`](project.yml)） | 依赖管理与 `arm64` 应用打包 |
-| Relay Worker | Cloudflare Workers、`cf` CLI、TypeScript、Vitest、Biome、Husky | 可选上游转发、隔离测试 harness 与提交门禁 |
+| Relay Worker | Cloudflare Workers、`cf` CLI、Bun 1.5、Vitest | 可选上游转发、隔离测试 harness 与原生 `.githooks` 提交门禁 |
 
 ## 文档
 

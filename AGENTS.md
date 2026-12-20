@@ -10,7 +10,7 @@ Docs: [README](README.md) · [Docs Index](docs/README.md) · [Protocol](docs/03-
 - Coverage & parallel: save SwiftPM `codecov` output before `scripts/check-sdk.sh` overwrites it; only the coordinator runs SwiftPM in parallel work.
 - Preview: `open build/Build/Products/Release/Falcon.app --args --preview` uses synthetic data + marked temp DB with no listener, prod creds, or upstream.
 - Relay (`services/relay`): independent Bun pkg; run locked `cf` under Node (never `bun --bun cf`); `bun run test:http` runs prebuilt dry-run + harness.
-- Relay hooks: `bun install --frozen-lockfile` in `services/relay` (or `scripts/relay-bootstrap-hooks.sh`) sets up `.husky/pre-commit` (`falcon.relayRegistry`).
+- Relay hooks: run `scripts/relay-bootstrap-hooks.sh` to enable native `.githooks/pre-commit` (`core.hooksPath=.githooks`, optional `falcon.relayRegistry`).
 
 ## Invariants
 
@@ -33,7 +33,7 @@ Follows `system1-quality` ([quality-slots.yml](.github/workflows/quality-slots.y
 
 - `L2 Runtime`: `N/A` (covered by L1/L3); `P1 Package`: `N/A` (private); `L4 E2E`: `manual` (UI/a11y/perf/disk-fault `planned`).
 - Native gaps (`planned`): Swift `L1` 95% floor (LLVM statements/branches unavailable; `AppRuntime` gap explicit), `G2` (`Package.resolved`), native hooks.
-- Relay `L1` enforces `>=80%` on `services/relay/src/**/*.ts` (excluding harness/declarations); `.husky/pre-commit` gates relay Worker changes only.
+- Relay `L1` enforces `>=80%` on `services/relay/src/**/*.ts` (excluding harness/declarations); `.githooks/pre-commit` gates relay Worker changes only; `vitest` is retained solely for `@cloudflare/vitest-plugin` Worker runtime tests.
 
 ## Resources & Isolation
 

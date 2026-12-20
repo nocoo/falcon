@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Contract tests for Falcon relay CI/CD workflows and husky wiring.
+"""Contract tests for Falcon relay CI/CD workflows and native .githooks wiring.
 
-Stdlib only. Expects files under .github/, .husky/, and scripts/relay-*.
+Stdlib only. Expects files under .github/, .githooks/, and scripts/relay-*.
 """
 
 from __future__ import annotations
@@ -12,7 +12,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-BASE_CI_SHA = "a8a318475855b73cf5bdb642ddacb6d5dad5670c"
+BASE_CI_SHA = "38ddab065c72a86abb85ebf9d88404fc95e257aa"
 BASE_CI_PIN = f"nocoo/base-ci/.github/workflows/{{name}}.yml@{BASE_CI_SHA}"
 
 
@@ -61,11 +61,11 @@ class WorkflowContractTests(unittest.TestCase):
     def test_worker_quality_gate_is_service_scoped(self) -> None:
         text = read(".github/workflows/quality-slots.yml")
         self.assertRegex(text, r"working-directory:\s*services/relay")
-        self.assertRegex(text, r"BUN_VERSION:\s*['\"]1\.4\.3['\"]")
+        self.assertRegex(text, r"BUN_VERSION:\s*['\"]1\.5\.0['\"]")
         self.assertRegex(text, r"NODE_VERSION:\s*['\"]26\.15\.1['\"]")
         self.assertRegex(text, r"services/relay/bun\.lock")
         self.assertIn("bun run typecheck", text)
-        self.assertIn("bun run lint", text)
+        self.assertIn("nocoo/base-ci/.github/actions/bun-lint-fmt@", text)
         self.assertIn("bun run test:coverage", text)
         self.assertIn("bun run build", text)
         self.assertIn("bun run test:http", text)
@@ -182,7 +182,7 @@ class WorkflowContractTests(unittest.TestCase):
         self.assertIn(BASE_CI_PIN.format(name="deploy-worker"), text)
         self.assertRegex(text, r"deploy-cli:\s*cf")
         self.assertRegex(text, r"cf-version:\s*['\"]?1\.0\.0['\"]?")
-        self.assertRegex(text, r"runtime-version:\s*['\"]1\.4\.3['\"]")
+        self.assertRegex(text, r"runtime-version:\s*['\"]1\.5\.0['\"]")
         self.assertRegex(text, r"node-version:\s*['\"]26\.15\.1['\"]")
         self.assertRegex(text, r"working-directory:\s*services/relay")
         self.assertRegex(text, r"artifact-name:\s*b1-relay-build")
@@ -210,9 +210,9 @@ class WorkflowContractTests(unittest.TestCase):
                 )
 
 
-class HuskyAndScriptContractTests(unittest.TestCase):
+class GitHooksAndScriptContractTests(unittest.TestCase):
     def test_pre_commit_invokes_index_check_only(self) -> None:
-        text = read(".husky/pre-commit")
+        text = read(".githooks/pre-commit")
         self.assertIn(":scripts/relay-check-index.py", text)
         self.assertIn("git", text)
         self.assertIn("show", text)
@@ -220,20 +220,20 @@ class HuskyAndScriptContractTests(unittest.TestCase):
         self.assertNotIn("|", text)
         self.assertNotIn("swift test", text)
         self.assertNotIn("95%", text)
+        self.assertFalse((ROOT / ".husky").exists())
 
-    def test_bootstrap_uses_service_husky_bin(self) -> None:
+    def test_bootstrap_sets_native_githooks_without_husky(self) -> None:
         text = read("scripts/relay-bootstrap-hooks.sh")
-        self.assertIn("services/relay/node_modules/.bin/husky", text)
+        self.assertIn(".githooks/pre-commit", text)
+        self.assertIn("git config core.hooksPath .githooks", text)
         self.assertIn("relay-hooks-bootstrap", text)
         self.assertNotIn("FALCON_RELAY_HOOKS_APPROVE", text)
-        self.assertNotRegex(text, r"(?m)^\s*git config core\.hooksPath \.husky\s*$")
-        self.assertIn(".husky/_", text)
+        self.assertNotIn("husky", text.lower())
 
-    def test_relay_package_prepare_bootstraps_husky(self) -> None:
+    def test_relay_package_has_no_prepare_hook_installer(self) -> None:
         package = json.loads(read("services/relay/package.json"))
-        prepare = package.get("scripts", {}).get("prepare", "")
-        self.assertIn("relay-bootstrap-hooks.sh", prepare)
-        self.assertNotIn("ignore-scripts", prepare)
+        self.assertNotIn("prepare", package.get("scripts", {}))
+        self.assertNotIn("husky", package.get("devDependencies", {}))
 
     def test_check_index_and_verify_entrypoints_exist(self) -> None:
         self.assertTrue((ROOT / "scripts/relay-check-index.py").is_file())

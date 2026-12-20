@@ -5,6 +5,7 @@
 - Add Raven as a decision provider, including local loopback connections and native decision response handling.
 - Show provider and model details in Decision hover cards without revealing replay results early.
 - Update relay production verification and pinned CI workflows.
+- Migrate `services/relay` formatting, linting, typechecking, and pre-commit hooks from Biome/TypeScript/Husky to Bun 1.5 native tooling, `.githooks`, and `base-ci` v2026.29 (retaining Vitest solely for `@cloudflare/vitest-plugin` Worker runtime tests).
 
 ## v0.2.0 — 2026-10-20
 

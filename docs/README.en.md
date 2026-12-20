@@ -84,7 +84,7 @@ MCP client configuration:
 ## Development
 
 - **Native Swift**: Requires macOS 15+, Xcode (validated on Xcode 27 / Swift 6.4; [`project.yml`](../project.yml) sets `SWIFT_VERSION: "6.0"`), and XcodeGen. Product version lives solely in [`project.yml`](../project.yml) `MARKETING_VERSION` (`0.2.0`); the UI renders `vX.Y.Z`, while `/health` and MCP `serverInfo.version` return `X.Y.Z`.
-- **Relay Worker**: Located in [`services/relay/`](../services/relay/), requiring Bun 1.4.3 and Node (`^22.18.0 || ^24.0.0 || >=26.0.0`).
+- **Relay Worker**: Located in [`services/relay/`](../services/relay/), requiring Bun 1.5.0 and Node (`^22.18.0 || ^24.0.0 || >=26.0.0`).
 
 ```sh
 # Native app build
@@ -99,7 +99,7 @@ bun run build
 bun run dev
 ```
 
-Running `bun install --frozen-lockfile` in `services/relay` installs Husky hooks via `prepare` (or run `scripts/relay-bootstrap-hooks.sh`), which inspect staged snapshots offline for Worker `typecheck`, `lint`, and `test:coverage`. If installing through a temporary registry mirror, run bootstrap with the same `BUN_CONFIG_REGISTRY` (recorded only in repo-local Git config `falcon.relayRegistry`, never mutating global config or lockfiles). The local harness uses synthetic token `harness-relay-token` against a mocked upstream and must not be used in production.
+Run `scripts/relay-bootstrap-hooks.sh` to enable native `.githooks/pre-commit` (`core.hooksPath=.githooks`), which inspects staged snapshots offline for Worker `typecheck`, `format`, `lint`, and `test:coverage`. If installing through a temporary registry mirror, run bootstrap with the same `BUN_CONFIG_REGISTRY` (recorded only in repo-local Git config `falcon.relayRegistry`, never mutating global config or lockfiles). The local harness uses synthetic token `harness-relay-token` against a mocked upstream and must not be used in production.
 
 ## Tests
 
@@ -118,15 +118,14 @@ Relay Worker and helper contract checks:
 
 ```sh
 cd services/relay
-bun run typecheck
-bun run lint
+bun run check
 bun run test:coverage
 bun run test:http
 ```
 
 ```sh
 # Root helper contract tests
-bash -n scripts/relay-bootstrap-hooks.sh .husky/pre-commit && for t in scripts/relay-*.test.py; do python3 "$t"; done
+bash -n scripts/relay-bootstrap-hooks.sh .githooks/pre-commit && for t in scripts/relay-*.test.py; do python3 "$t"; done
 ```
 
 The Worker enforces 95% coverage across all four metrics and CI gates; native Swift 95% coverage and pre-commit hooks remain planned, with verification boundaries for production Jev, full accessibility matrix, and large-dataset performance documented in [Delivery & Verification](05-delivery.md).
@@ -138,7 +137,7 @@ The Worker enforces 95% coverage across all four metrics and CI gates; native Sw
 | Native App | Swift 6, SwiftUI, AppKit, Swift Charts | macOS 15+ desktop UI, menu bar presence, and usage charts |
 | Local Server & Store | Hummingbird 2.27.0, MCP Swift SDK 0.12.1, GRDB.swift 7.11.1 | HTTP / MCP proxy, SQLite persistence, and retention cleanup |
 | Build Tooling | SwiftPM, XcodeGen ([`project.yml`](../project.yml)) | Dependency management and `arm64` app bundling |
-| Relay Worker | Cloudflare Workers, `cf` CLI, TypeScript, Vitest, Biome, Husky | Optional upstream relay, isolated test harness, and commit gates |
+| Relay Worker | Cloudflare Workers, `cf` CLI, Bun 1.5, Vitest | Optional upstream relay, isolated test harness, and native `.githooks` commit gates |
 
 ## Documentation
 
